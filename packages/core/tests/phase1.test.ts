@@ -231,7 +231,9 @@ describe('Phase 1 Domain Core & Hardening', () => {
 
     const report = await store.doctor();
     expect(report.ok).toBe(false);
-    const issue = report.issues?.find((item) => item.file === `${STATE_DIR}/brief.json`);
+    const issue = report.issues?.find(
+      (item) => item.file === `${STATE_DIR}/brief.json` || item.file?.replace(/\\/g, '/') === `${STATE_DIR}/brief.json`,
+    );
     expect(issue?.code).toBe('CORRUPT_PROJECT_STATE');
     expect(issue?.backup_path).toBeTruthy();
 

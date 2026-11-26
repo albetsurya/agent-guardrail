@@ -101,7 +101,7 @@ export class StorageEngine {
   }
 
   relativePath(targetPath: string): string {
-    return path.relative(this.projectRoot, targetPath);
+    return path.relative(this.projectRoot, targetPath).replace(/\\/g, '/');
   }
 
   stateFile(relativeName: string): string {
