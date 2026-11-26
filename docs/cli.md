@@ -1,0 +1,47 @@
+# CLI Specification
+
+Command name: `agent-guard` (aliases: `aguard`, `compass`).
+
+```text
+agent-guard init [--name NAME] [--interactive] [--overwrite]
+agent-guard doctor [--verbose]
+agent-guard repair [--check] [--verbose]
+agent-guard status [--verbose]
+agent-guard brief show
+agent-guard brief set [--outcome ...] [--target-user ...] [--problem ...] [--solution ...] [--journey ...] [--success ...] [--constraint ...] [--assumption ...] [--question ...] [--revision N]
+agent-guard brief approve [--confirm] [--revision N]
+agent-guard brief validate
+agent-guard scope show
+agent-guard scope set --in-scope ... [--non-goal ...] [--deferred ...] [--version N]
+agent-guard scope propose --title ... --reason ... [--impact ...] [--delta ...]
+agent-guard scope approve [PROPOSAL_ID] [--confirm] [--note ...] [--revision N]
+agent-guard scope reject PROPOSAL_ID [--confirm] [--note ...] [--revision N]
+agent-guard milestone add --title ... --outcome ... [--order N] [--status ...] [--dep ...]
+agent-guard milestone list [--status ...]
+agent-guard task add --title ... --objective ... --criteria ... --verify ... [--why ...] [--milestone ...] [--path ...] [--risk ...] [--dep ...]
+agent-guard task list [--status STATUS] [--milestone MILESTONE]
+agent-guard task show TASK_ID [--verbose]
+agent-guard task next [--milestone MILESTONE]
+agent-guard task start TASK_ID [--reason ...] [--revision N]
+agent-guard task review TASK_ID [--revision N]
+agent-guard task criterion TASK_ID CRITERION_ID --status pending|satisfied|not_satisfied [--revision N]
+agent-guard task verify TASK_ID --method ... --result passed|failed|not_run|human_confirmed --evidence ...
+agent-guard task complete TASK_ID [--revision N]
+agent-guard decision add --title ... --context ... --rationale ... [--alternative ...] [--consequence ...] [--author ...] [--supersedes ID]
+agent-guard decision list [--query ...] [--limit N] [--active-only]
+agent-guard alignment check --summary ... --status aligned|needs_clarification|scope_change --rationale ... [--impact ...] [--delta ...]
+agent-guard handoff create --summary ... --next-action ... [--completed ...] [--blocker ...] [--file ...] [--check ...]
+agent-guard handoff latest
+agent-guard handoff list [--limit N]
+agent-guard handoff show SESSION_ID
+agent-guard export [--format markdown|json]
+```
+
+## CLI UX rules
+- No command may silently overwrite project state.
+- `init` detects existing `.agentguardrail/` (or legacy `.agentguardrail/`) and exits safely unless `--overwrite` is supplied.
+- Interactive discovery (`init --interactive`) asks one concise question at a time, explains why it matters, offers defaults, and supports `defer`.
+- Approval commands (`brief approve`, `scope approve`, `scope reject`) require interactive confirmation or explicit `--confirm`.
+- All commands support `--json` for agent/script use.
+- Exit code `0` for success, `1` for general failure, `2` for validation/usage error, `3` for approval required, `4` for corrupted state.
+- Default output is human-readable and concise; `--verbose` provides extra details.

@@ -1,0 +1,379 @@
+import { spawn } from 'node:child_process';
+import { lstat, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  CompassError,
+  CorruptStateError,
+  DependencyCycleError,
+  LOCK_FILE_NAME,
+  ProjectStore,
+  RevisionConflictError,
+  STATE_DIR,
+  ValidationError,
+} from '../src/index.js';
+
+describe('Phase 1 Domain Core & Hardening', () => {
+  let root: string;
+  let store: ProjectStore;
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'agent-guardrail-p1-'));
+    store = new ProjectStore(root);
+    await store.initialize('Phase One App');
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('manages milestones, ordering, status transitions, and detects dependency cycles', async () => {
+    const m1 = await store.createMilestone({ title: 'Foundation', outcome: 'Core skeleton runs' });
+    const m2 = await store.createMilestone({
+      title: 'Booking Flow',
+      outcome: 'Students book classes',
+      dependencies: [m1.id],
+    });
+    expect(m1.order).toBe(1);
+    expect(m2.order).toBe(2);
+
+    const listed = await store.listMilestones();
+    expect(listed.map((m) => m.id)).toEqual([m1.id, m2.id]);
+
+    const active = await store.updateMilestoneStatus(m1.id, 'active');
+    expect(active.status).toBe('active');
+    expect(active.revision).toBe(2);
+    await expect(store.updateMilestoneStatus(m1.id, 'planned')).resolves.toMatchObject({ status: 'planned' });
+    await expect(store.updateMilestoneStatus(m1.id, 'completed')).rejects.toBeInstanceOf(CompassError);
+
+    await expect(
+      store.createMilestone({ title: 'Bad', outcome: 'Missing dep', dependencies: ['MIL-00000000'] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('detects task dependency cycles, blocks unfinished dependencies, and computes next action', async () => {
+    const m1 = await store.createMilestone({ title: 'M1', outcome: 'First', order: 1 });
+    const m2 = await store.createMilestone({ title: 'M2', outcome: 'Second', order: 2 });
+
+    const t1 = await store.createTask({
+      title: 'Setup DB schema',
+      objective: 'Create user schema',
+      milestone: m1.id,
+      acceptanceCriteria: ['Schema validates'],
+      verificationPlan: ['Run unit test'],
+    });
+    const t2 = await store.createTask({
+      title: 'Build signup',
+      objective: 'Register student',
+      milestone: m2.id,
+      dependencies: [t1.id],
+      acceptanceCriteria: ['Signup creates user'],
+      verificationPlan: ['Run auth test'],
+    });
+
+    // t2 depends on t1, so updating t1 to depend on t2 introduces a cycle.
+    await expect(store.updateTask(t1.id, { dependencies: [t2.id] })).rejects.toBeInstanceOf(DependencyCycleError);
+    await expect(store.updateTask(t1.id, { dependencies: [t1.id] })).rejects.toBeInstanceOf(DependencyCycleError);
+
+    // Cannot start t2 before t1 is done.
+    await expect(store.updateTaskStatus(t2.id, 'in_progress')).rejects.toMatchObject({ code: 'INVALID_STATE' });
+
+    // Next action picks unblocked t1.
+    const next1 = await store.getNextAction();
+    expect(next1?.task_id).toBe(t1.id);
+
+    // Starting t1 blocks starting any other independent ready task (single active task rule).
+    const t3 = await store.createTask({
+      title: 'Write docs',
+      objective: 'Add usage notes',
+      milestone: m1.id,
+      acceptanceCriteria: ['Docs saved'],
+      verificationPlan: ['Review markdown'],
+    });
+    await store.updateTaskStatus(t1.id, 'in_progress');
+    await expect(store.updateTaskStatus(t3.id, 'in_progress')).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect((await store.getNextAction())?.task_id).toBe(t1.id);
+
+    // Complete t1; next action moves to t3 (milestone order 1) before t2 (milestone order 2).
+    await store.updateTaskStatus(t1.id, 'review');
+    const c1 = t1.acceptance_criteria[0];
+    if (!c1) throw new Error('Expected criterion');
+    await store.updateAcceptanceCriterion(t1.id, c1.id, 'satisfied');
+    await store.recordVerification(t1.id, 'vitest', 'passed', '1 passed');
+    await store.completeTask(t1.id);
+
+    expect((await store.getNextAction())?.task_id).toBe(t3.id);
+    expect((await store.getNextAction(m2.id))?.task_id).toBe(t2.id);
+
+    // Reopening a done task requires a reason and preserves evidence.
+    await expect(store.updateTaskStatus(t1.id, 'in_progress')).rejects.toBeInstanceOf(ValidationError);
+    const reopened = await store.updateTaskStatus(t1.id, 'in_progress', { reason: 'Add missing index' });
+    expect(reopened.status).toBe('in_progress');
+    expect(reopened.reopen_history).toHaveLength(1);
+    expect(await store.listVerifications(t1.id)).toHaveLength(1);
+  });
+
+  it('records append-only decisions and supports supersession without mutating prior files', async () => {
+    const d1 = await store.recordDecision({
+      title: 'Use JSON storage',
+      context: 'Need simple local-first state',
+      alternatives: ['SQLite', 'YAML'],
+      rationale: 'Human-readable and zero native dependencies',
+      consequences: ['Must use atomic writes and file locking'],
+      author: 'human',
+    });
+
+    const d1Path = path.join(root, STATE_DIR, 'decisions', `${d1.id}.json`);
+    const originalRaw = await readFile(d1Path, 'utf8');
+
+    const d2 = await store.recordDecision({
+      title: 'Use JSON with backup snapshots',
+      context: 'Protect against manual edits',
+      rationale: 'Add automatic .bak recovery snapshots on parse failures',
+      supersedesId: d1.id,
+    });
+
+    // Prior file on disk remains byte-for-byte untouched.
+    expect(await readFile(d1Path, 'utf8')).toBe(originalRaw);
+
+    const all = await store.getDecisions();
+    const d1View = all.find((item) => item.id === d1.id);
+    expect(d1View?.status).toBe('superseded');
+    expect(d1View?.superseded_by).toBe(d2.id);
+
+    const activeOnly = await store.getDecisions({ includeSuperseded: false });
+    expect(activeOnly.map((item) => item.id)).toEqual([d2.id]);
+
+    const filtered = await store.getDecisions({ query: 'snapshot', limit: 1 });
+    expect(filtered.map((item) => item.id)).toEqual([d2.id]);
+
+    await expect(
+      store.recordDecision({
+        title: 'Double supersede',
+        context: 'Test',
+        rationale: 'Should fail',
+        supersedesId: d1.id,
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
+
+  it('records alignment checks and creates pending proposals on scope_change without self-approval', async () => {
+    const aligned = await store.recordAlignmentCheck({
+      requestSummary: 'Add login validation message',
+      status: 'aligned',
+      rationale: 'Part of approved authentication MVP',
+    });
+    expect(aligned.proposal).toBeNull();
+
+    const drift = await store.recordAlignmentCheck({
+      requestSummary: 'Add Stripe payment gateway',
+      status: 'scope_change',
+      rationale: 'Payment gateway is an explicit non-goal for MVP',
+      impact: 'High complexity and compliance work',
+      proposedDelta: ['Stripe checkout'],
+    });
+    expect(drift.proposal?.status).toBe('pending_approval');
+    expect(drift.alignment.proposal_id).toBe(drift.proposal?.id);
+    expect(await store.listAlignmentChecks()).toHaveLength(2);
+    expect(await store.listProposals('pending_approval')).toHaveLength(1);
+  });
+
+  it('enforces optimistic revision checks across mutable entities', async () => {
+    const b1 = await store.saveBrief({ outcome: 'Goal', target_user: 'Builders', problem: 'Drift' });
+    await store.saveBrief({ outcome: 'Goal v2' }, b1.revision);
+    await expect(store.saveBrief({ outcome: 'Stale' }, b1.revision)).rejects.toBeInstanceOf(RevisionConflictError);
+    await expect(store.approveBrief(true, b1.revision)).rejects.toBeInstanceOf(RevisionConflictError);
+
+    const s1 = await store.saveScope(['Auth'], ['Payments']);
+    await expect(store.saveScope(['Auth v2'], [], [], s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
+    await expect(store.approveScope(true, s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
+
+    const m = await store.createMilestone({ title: 'M1', outcome: 'Ship' });
+    await expect(store.updateMilestoneStatus(m.id, 'active', m.revision + 1)).rejects.toBeInstanceOf(
+      RevisionConflictError,
+    );
+
+    const task = await store.createTask({
+      title: 'T1',
+      objective: 'Obj',
+      acceptanceCriteria: ['AC1'],
+      verificationPlan: ['VP1'],
+    });
+    await expect(store.updateTask(task.id, { title: 'Stale' }, task.revision + 5)).rejects.toBeInstanceOf(
+      RevisionConflictError,
+    );
+    await expect(
+      store.updateTaskStatus(task.id, 'in_progress', { expectedRevision: task.revision + 5 }),
+    ).rejects.toBeInstanceOf(RevisionConflictError);
+
+    const criterion = task.acceptance_criteria[0];
+    if (!criterion) throw new Error('Expected criterion');
+    await expect(
+      store.updateAcceptanceCriterion(task.id, criterion.id, 'satisfied', task.revision + 5),
+    ).rejects.toBeInstanceOf(RevisionConflictError);
+
+    const proposal = await store.proposeScopeChange('Add export', 'Requested');
+    await expect(
+      store.decideScopeChange(proposal.id, 'rejected', true, 'Nope', proposal.revision + 5),
+    ).rejects.toBeInstanceOf(RevisionConflictError);
+  });
+
+  it('backs up corrupt JSON without overwriting it and reports details in doctor()', async () => {
+    const briefPath = path.join(root, STATE_DIR, 'brief.json');
+    const corruptPayload = '{ "schema_version": 1, "outcome": INVALID_JSON }';
+    await writeFile(briefPath, corruptPayload, 'utf8');
+
+    await expect(store.brief()).rejects.toBeInstanceOf(CorruptStateError);
+    expect(await readFile(briefPath, 'utf8')).toBe(corruptPayload);
+
+    const report = await store.doctor();
+    expect(report.ok).toBe(false);
+    const issue = report.issues?.find((item) => item.file === `${STATE_DIR}/brief.json`);
+    expect(issue?.code).toBe('CORRUPT_PROJECT_STATE');
+    expect(issue?.backup_path).toBeTruthy();
+
+    const backupDir = path.join(root, STATE_DIR, '.backups');
+    const backups = await readdir(backupDir);
+    expect(backups).toHaveLength(1);
+    const backupContent = await readFile(path.join(backupDir, backups[0] ?? ''), 'utf8');
+    expect(backupContent).toBe(corruptPayload);
+  });
+
+  it.skipIf(process.platform === 'win32')('rejects a symlinked leaf file on both read and write', async () => {
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'agent-guardrail-leaf-'));
+    try {
+      const outsideTarget = path.join(outside, 'secret.json');
+      await writeFile(outsideTarget, '{"stolen":true}\n', 'utf8');
+      const briefPath = path.join(root, STATE_DIR, 'brief.json');
+      await rm(briefPath);
+      await symlink(outsideTarget, briefPath);
+
+      await expect(store.brief()).rejects.toMatchObject({ code: 'PATH_OUTSIDE_PROJECT' });
+      await expect(store.saveBrief({ outcome: 'Should not write outside' })).rejects.toMatchObject({
+        code: 'PATH_OUTSIDE_PROJECT',
+      });
+      expect(await readFile(outsideTarget, 'utf8')).toBe('{"stolen":true}\n');
+      expect((await lstat(briefPath)).isSymbolicLink()).toBe(true);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('serializes concurrent mutations safely and recovers stale process locks', async () => {
+    await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        store.createTask({
+          title: `Concurrent task ${index}`,
+          objective: `Objective ${index}`,
+          acceptanceCriteria: [`AC ${index}`],
+          verificationPlan: [`Test ${index}`],
+        }),
+      ),
+    );
+    expect(await store.listTasks()).toHaveLength(8);
+    await expect(lstat(path.join(root, STATE_DIR, LOCK_FILE_NAME))).rejects.toMatchObject({ code: 'ENOENT' });
+
+    // Stale lock held by a dead PID should be reclaimed cleanly.
+    const lockPath = path.join(root, STATE_DIR, LOCK_FILE_NAME);
+    await writeFile(lockPath, JSON.stringify({ token: 'dead', pid: 999999, acquired_at: '2020-01-01T00:00:00.000Z' }));
+    const past = new Date(Date.now() - 120_000);
+    await utimes(lockPath, past, past);
+
+    const created = await store.recordDecision({
+      title: 'Recovered lock',
+      context: 'Stale lock existed',
+      rationale: 'Stale lock cleanup allows progress',
+    });
+    expect(created.id).toMatch(/^DEC-/);
+
+    // Live process lock contention should time out cleanly.
+    const blocker = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], { stdio: 'ignore' });
+    try {
+      await writeFile(
+        lockPath,
+        JSON.stringify({ token: 'live', pid: blocker.pid, acquired_at: new Date().toISOString() }),
+      );
+      const fastTimeoutStore = new ProjectStore(root, { lockTimeoutMs: 80, lockRetryIntervalMs: 10 });
+      await expect(fastTimeoutStore.saveBrief({ outcome: 'Contended' })).rejects.toMatchObject({
+        code: 'LOCK_TIMEOUT',
+      });
+    } finally {
+      blocker.kill('SIGKILL');
+      await new Promise<void>((resolve) => blocker.once('close', () => resolve()));
+      await rm(lockPath, { force: true });
+    }
+
+    // Peer process holding lock briefly should allow waiting store write to succeed after release.
+    const peerScript = [
+      "import fs from 'node:fs';",
+      'const lockPath = process.argv[1];',
+      'fs.writeFileSync(lockPath, JSON.stringify({ token: "peer", pid: process.pid, acquired_at: new Date().toISOString() }), { flag: "wx" });',
+      'process.stdout.write("locked");',
+      'setTimeout(() => { fs.rmSync(lockPath, { force: true }); process.exit(0); }, 80);',
+    ].join(' ');
+    const peer = spawn(process.execPath, ['--input-type=module', '-e', peerScript, lockPath], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let peerStderr = '';
+    peer.stderr.on('data', (chunk: Buffer) => {
+      peerStderr += chunk.toString('utf8');
+    });
+    await new Promise<void>((resolve, reject) => {
+      peer.stdout.once('data', () => resolve());
+      peer.once('error', reject);
+      peer.once('close', (code) => {
+        if (code !== 0) reject(new Error(`Peer exited early with code ${code}: ${peerStderr}`));
+      });
+    });
+    const waitedBrief = await store.saveBrief({ outcome: 'Waited for peer lock' });
+    expect(waitedBrief.outcome).toBe('Waited for peer lock');
+    await new Promise<void>((resolve) => {
+      if (peer.exitCode !== null) resolve();
+      else peer.once('close', () => resolve());
+    });
+  });
+
+  it('lists and retrieves handoffs by session ID', async () => {
+    const h1 = await store.createHandoff({ summary: 'Step 1', nextAction: 'Step 2' });
+    const h2 = await store.createHandoff({ summary: 'Step 2', nextAction: 'Step 3' });
+
+    expect((await store.getHandoff(h1.id)).summary).toBe('Step 1');
+    const all = await store.listHandoffs();
+    expect(all.map((item) => item.id)).toContain(h1.id);
+    expect(all.map((item) => item.id)).toContain(h2.id);
+    expect(await store.listHandoffs(1)).toHaveLength(1);
+  });
+
+  it('deduplicates replayed writes via idempotency keys and rejects blank keys', async () => {
+    const first = await store.withIdempotency('create_task', 'retry-key-1', () =>
+      store.createTask({
+        title: 'Idempotent task',
+        objective: 'Created once',
+        acceptanceCriteria: ['Single task exists'],
+        verificationPlan: ['List tasks'],
+      }),
+    );
+    const second = await store.withIdempotency('create_task', 'retry-key-1', () =>
+      store.createTask({
+        title: 'Duplicate task',
+        objective: 'Should not create',
+        acceptanceCriteria: ['Should not exist'],
+        verificationPlan: ['List tasks'],
+      }),
+    );
+    expect(second.id).toBe(first.id);
+    expect(await store.listTasks()).toHaveLength(1);
+
+    await expect(
+      store.withIdempotency('create_task', '   ', () =>
+        store.createTask({
+          title: 'Invalid key',
+          objective: 'Rejected',
+          acceptanceCriteria: ['Rejected'],
+          verificationPlan: ['Rejected'],
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+});

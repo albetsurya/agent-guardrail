@@ -1,0 +1,8 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agent-guardrail",
+  "displayName": "AgentGuardrail",
+  "version": "0.1.0",
+  "description": "Keep AI-assisted software projects aligned with a human-approved goal.",
+  "suggestedPrompts": ["Check the project compass and recommend the next focused action."]
+}

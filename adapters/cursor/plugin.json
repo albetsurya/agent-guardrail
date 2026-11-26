@@ -1,0 +1,7 @@
+{
+  "name": "agent-guardrail",
+  "version": "0.1.0",
+  "description": "Keep AI-assisted software projects aligned with a human-approved goal.",
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json"
+}

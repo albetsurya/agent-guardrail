@@ -1,0 +1,7 @@
+[mcp_servers.agent_guardrail]
+command = "node"
+args = ["/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"]
+cwd = "/ABSOLUTE/PATH/TO/TARGET/PROJECT"
+
+[mcp_servers.agent_guardrail.env]
+AGENT_GUARDRAIL_ROOT = "/ABSOLUTE/PATH/TO/TARGET/PROJECT"

@@ -1,0 +1,30 @@
+# Platform Compatibility
+
+AgentGuardrail targets these AI coding environments:
+
+| Host | Universal MCP | Skills | Native packaging/hooks | Local verification status (2026-11-26, Linux) |
+|---|---|---|---|---|
+| Google Antigravity | Yes, stdio | Supported | `.antigravity-plugin/plugin.json`, `mcp_config.json`, `rules/agent-guardrail.md`, `skills/` | **Manifest validated**: `agy plugin validate adapters/antigravity --strict --json` (`agy 1.5.18`) passed with 0 errors and 0 warnings. Live IDE session unverified. |
+| OpenCode | Yes, stdio | Supported through `.opencode/skills` | `opencode.json` (`mcp.servers`) + `.opencode/skills/` | **Config schema verified**: `opencode mcp add` (`opencode v2.2.5`) confirmed the `mcp.servers` schema; canonical skills synced & tested via `scripts/skills.mjs`. Live agent session unverified. |
+| Claude Code | Yes, stdio | Supported | `.claude-plugin/plugin.json`, `.mcp.json`, `skills/` | **Template & skill sync verified**: JSON manifests valid and canonical skills synced; `claude` CLI is not installed on this machine (live host unverified). |
+| OpenAI Codex | Yes, stdio | Supported | `.codex-plugin/plugin.json`, `skills/`, `examples/platforms/codex-config.toml` | **Template & skill sync verified**: JSON manifest and TOML template valid, canonical skills synced; `codex` CLI is not installed on this machine (live host unverified). |
+| Cursor | Yes, stdio | Supported | `plugin.json`, `mcp.json`, `skills/` | **Template & skill sync verified**: JSON manifests valid and canonical skills synced; `cursor` CLI is not installed on this machine (live host unverified). |
+
+## Compatibility principles
+
+1. The same MCP server and canonical Skills (`skills/`) provide the shared capabilities.
+2. Adapter copies under `adapters/` are generated/verified via `pnpm skills:sync` and `pnpm skills:check`.
+3. Host-native packaging is distribution glue, not a second implementation of AgentGuardrail logic.
+4. MCP connectivity does not mean every host action can be blocked or intercepted; enforcement of edits/terminal actions depends on each host's native permissions and hooks.
+
+## Official documentation
+
+- Claude Code: https://code.claude.com/docs/en/plugins
+- Codex plugins: https://developers.openai.com/api/docs/guides/agents-api/tools/plugins
+- Cursor plugins: https://cursor.com/docs/plugins
+- Antigravity plugins: https://antigravity.google/docs/plugins
+- OpenCode MCP: https://opencode.ai/docs/mcp-servers
+- OpenCode skills: https://opencode.ai/docs/skills
+- MCP TypeScript SDK v2: https://ts.sdk.modelcontextprotocol.io/v2/
+
+Do not state that a platform integration is fully runtime-verified until it has been tested inside a live session of that host.
