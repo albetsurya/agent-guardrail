@@ -1,6 +1,6 @@
 # CLI Specification
 
-Command name: `agent-guard` (aliases: `aguard`, `compass`).
+Command name: `agent-guard` (run via `npx @agent-guardrail/cli` or `pnpm dlx @agent-guardrail/cli`).
 
 ```text
 agent-guard init [--name NAME] [--interactive] [--overwrite]
@@ -39,7 +39,7 @@ agent-guard export [--format markdown|json]
 
 ## CLI UX rules
 - No command may silently overwrite project state.
-- `init` detects existing `.agentguardrail/` (or legacy `.agentguardrail/`) and exits safely unless `--overwrite` is supplied.
+- `init` detects existing `.agentguardrail/` and exits safely unless `--overwrite` is supplied.
 - Interactive discovery (`init --interactive`) asks one concise question at a time, explains why it matters, offers defaults, and supports `defer`.
 - Approval commands (`brief approve`, `scope approve`, `scope reject`) require interactive confirmation or explicit `--confirm`.
 - All commands support `--json` for agent/script use.

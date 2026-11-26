@@ -1,35 +1,49 @@
 # Platform Installation Notes
 
-AgentGuardrail is primarily a local MCP server plus portable Agent Skills. The examples under `examples/platforms/` are templates. Replace absolute paths with the real AgentGuardrail checkout and target project paths. Build the workspace before pointing a host at `packages/mcp-server/dist/index.js`.
+AgentGuardrail is primarily a local MCP server (`@agent-guardrail/mcp-server`) plus portable Agent Skills (`skills/`). Templates under `examples/platforms/` use `npx -y @agent-guardrail/mcp-server` by default so zero cloning or manual building is required.
 
-## Build locally
+Set `AGENT_GUARDRAIL_ROOT` to your target project directory (or `"."` where supported by your host). This is trusted process configuration, not an argument an agent can override per tool call.
+
+## Quick Setup via npm (`npx` / `pnpm dlx`)
 
 ```bash
-pnpm install
+# Initialize project state interactively
+npx @agent-guardrail/cli init --interactive
+```
+
+MCP server command configuration across hosts:
+- **Command:** `npx`
+- **Args:** `["-y", "@agent-guardrail/mcp-server"]`
+- **Env:** `{ "AGENT_GUARDRAIL_ROOT": "/ABSOLUTE/PATH/TO/TARGET/PROJECT" }`
+
+## Running from a Local Checkout (Development)
+
+```bash
+pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Set `AGENT_GUARDRAIL_ROOT` to the user's project repository. This is trusted process configuration, not a value the agent may change per tool call.
+Then replace `"npx", ["-y", "@agent-guardrail/mcp-server"]` with `"node", ["/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"]`.
 
 ## Claude Code
 
-Use a project `.mcp.json` or the current `claude mcp add` workflow with a stdio command and args. The plugin skeleton is in `adapters/claude-code/`; canonical Skills are copied into its `skills/` directory. Confirm current manifest and hook schemas before publishing.
+Use a project `.mcp.json` or `claude mcp add` with a stdio command (`npx -y @agent-guardrail/mcp-server`). The plugin skeleton is in `adapters/claude-code/`; canonical Skills are synced into its `skills/` directory.
 
 ## Codex
 
-Add the local stdio MCP server with `codex mcp add` or `[mcp_servers.<name>]` in `~/.codex/config.toml` / a trusted project `.codex/config.toml`; see `examples/platforms/codex-config.toml`. The example plugin skeleton in `adapters/codex/` packages Skills only. Keep local process configuration separate unless current Codex plugin docs explicitly support the needed stdio config shape.
+Add the local stdio MCP server with `codex mcp add` or `[mcp_servers.<name>]` in `~/.codex/config.toml` / a trusted project `.codex/config.toml`; see `examples/platforms/codex-config.toml`. The example plugin skeleton in `adapters/codex/` packages Skills only.
 
 ## Cursor
 
-Cursor accepts MCP servers and Skills. It supports Agent Plugins (root `plugin.json`, portable Skills and MCP configuration) as well as its Cursor-specific format (`.cursor-plugin/plugin.json`) that can add rules, agents, commands and hooks. The example uses the portable Agent Plugin route. Follow Cursor's current notes about plugin-root variable expansion.
+Cursor accepts MCP servers and Skills. It supports Agent Plugins (root `plugin.json`, portable Skills, and `mcp.json` using `npx`) as well as Cursor-specific `.cursor-plugin/plugin.json`.
 
 ## Google Antigravity
 
-A native plugin uses `plugin.json` (or `.antigravity-plugin/plugin.json`) and may include `mcp_config.json`, Skills, rules, agents and hooks. Run `agy plugin validate` when available before sharing. For multi-provider packaging, keep each provider's manifest in the correct provider-specific directory.
+A native plugin uses `.antigravity-plugin/plugin.json` and may include `mcp_config.json`, Skills, rules, agents, and hooks. Run `agy plugin validate` when available before sharing.
 
 ## OpenCode
 
-Configure the local server under `mcp.servers` in `opencode.json`/`opencode.jsonc`, using `type: "local"`, `command: ["node", ".../dist/index.js"]`, `cwd: "."`, and `environment.AGENT_GUARDRAIL_ROOT: "."`. Install Skills under `.opencode/skills/<skill-id>/SKILL.md`. The current example is `adapters/opencode/opencode.json`.
+Configure the local server under `mcp.servers` in `opencode.json`/`opencode.jsonc`, using `type: "local"`, `command: ["npx", "-y", "@agent-guardrail/mcp-server"]`, `cwd: "."`, and `environment.AGENT_GUARDRAIL_ROOT: "."`. Install Skills under `.opencode/skills/<skill-id>/SKILL.md`. See `adapters/opencode/opencode.json`.
 
 ## Important limitations
 

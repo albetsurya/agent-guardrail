@@ -121,7 +121,7 @@ export async function installSkills({ repoRoot = REPO_ROOT, target, dest, dryRun
 
   if (existingInfo && backup) {
     const stamp = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-');
-    const backupDir = path.join(resolvedDest, '.buildcompass-skill-backups', `${target}-${stamp}`);
+    const backupDir = path.join(resolvedDest, '.agentguardrail-skill-backups', `${target}-${stamp}`);
     actions.push(`backup ${installDir} -> ${backupDir}`);
     if (!dryRun) {
       await mkdir(path.dirname(backupDir), { recursive: true });

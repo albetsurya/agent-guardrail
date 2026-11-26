@@ -55,16 +55,16 @@ describe('Phase 4 & 5 Platform Adapters, Security & Pack Verification', () => {
     expect(overwriteActions.some((line) => line.includes('backup'))).toBe(true);
     expect(await readFile(installedSkill, 'utf8')).toBe(original);
 
-    const backups = await readdir(path.join(targetProject, '.buildcompass-skill-backups'));
+    const backups = await readdir(path.join(targetProject, '.agentguardrail-skill-backups'));
     expect(backups).toHaveLength(1);
     const backedUpFile = await readFile(
-      path.join(targetProject, '.buildcompass-skill-backups', backups[0] ?? '', 'project-kickoff/SKILL.md'),
+      path.join(targetProject, '.agentguardrail-skill-backups', backups[0] ?? '', 'project-kickoff/SKILL.md'),
       'utf8',
     );
     expect(backedUpFile).toBe('# modified locally\n');
 
     // Sync drift detection and repair inside an isolated repo copy
-    const mockRepo = await makeTempDir('bc-mock-repo-');
+    const mockRepo = await makeTempDir('ag-mock-repo-');
     await mkdir(path.join(mockRepo, 'skills/project-kickoff'), { recursive: true });
     await writeFile(path.join(mockRepo, 'skills/project-kickoff/SKILL.md'), '# canonical\n', 'utf8');
     expect((await checkSkillSync(mockRepo)).length).toBeGreaterThan(0);
@@ -144,7 +144,7 @@ describe('Phase 4 & 5 Platform Adapters, Security & Pack Verification', () => {
       expect(entries).toContain('package/package.json');
       expect(entries.some((entry) => entry.includes('.tsbuildinfo'))).toBe(false);
       expect(entries.some((entry) => entry.includes('/tests/'))).toBe(false);
-      expect(entries.some((entry) => entry.includes('.buildcompass') || entry.includes('.agentguardrail'))).toBe(false);
+      expect(entries.some((entry) => entry.includes('.agentguardrail'))).toBe(false);
       expect(entries.some((entry) => entry.includes('.env'))).toBe(false);
     }
   });

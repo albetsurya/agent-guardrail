@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ApprovalRequiredError,
-  CompassError,
+  GuardrailError,
   ProjectStore,
   STATE_DIR,
   TaskSchema,
@@ -33,7 +33,7 @@ describe('ProjectStore', () => {
 
   it('does not overwrite an existing project by default', async () => {
     await store.initialize('Demo');
-    await expect(store.initialize('Replace')).rejects.toBeInstanceOf(CompassError);
+    await expect(store.initialize('Replace')).rejects.toBeInstanceOf(GuardrailError);
   });
 
   it('requires explicit confirmation for brief and scope approval', async () => {
@@ -84,7 +84,7 @@ describe('ProjectStore', () => {
 
   it('rejects traversal-like record IDs', async () => {
     await store.initialize('Demo');
-    await expect(store.getTask('../../secret')).rejects.toBeInstanceOf(CompassError);
+    await expect(store.getTask('../../secret')).rejects.toBeInstanceOf(GuardrailError);
   });
 
   it.skipIf(process.platform === 'win32')(
@@ -93,7 +93,7 @@ describe('ProjectStore', () => {
       const outside = await mkdtemp(path.join(os.tmpdir(), 'agent-guardrail-outside-'));
       try {
         await symlink(outside, path.join(root, STATE_DIR), 'dir');
-        await expect(store.initialize('Unsafe')).rejects.toBeInstanceOf(CompassError);
+        await expect(store.initialize('Unsafe')).rejects.toBeInstanceOf(GuardrailError);
         await expect(lstat(path.join(outside, 'tasks'))).rejects.toMatchObject({ code: 'ENOENT' });
       } finally {
         await rm(outside, { recursive: true, force: true });
@@ -116,7 +116,7 @@ describe('ProjectStore', () => {
             acceptanceCriteria: ['No external files created'],
             verificationPlan: ['Inspect the outside directory'],
           }),
-        ).rejects.toBeInstanceOf(CompassError);
+        ).rejects.toBeInstanceOf(GuardrailError);
         expect(await readdir(outside)).toEqual([]);
       } finally {
         await rm(outside, { recursive: true, force: true });

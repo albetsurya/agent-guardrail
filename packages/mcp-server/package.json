@@ -1,8 +1,29 @@
 {
   "name": "@agent-guardrail/mcp-server",
   "version": "0.1.0",
-  "private": true,
+  "license": "MIT",
+  "description": "Official MCP SDK v2 stdio server (agent-guardrail-mcp) for AgentGuardrail.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/albetsurya/agent-guardrail.git",
+    "directory": "packages/mcp-server"
+  },
+  "homepage": "https://github.com/albetsurya/agent-guardrail#readme",
+  "bugs": "https://github.com/albetsurya/agent-guardrail/issues",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-agent",
+    "guardrails",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "files": [
     "dist",
     "!dist/.tsbuildinfo"
@@ -10,8 +31,13 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "agent-guardrail-mcp": "./dist/index.js",
-    "build-compass-mcp": "./dist/index.js"
+    "agent-guardrail-mcp": "./dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
   },
   "scripts": {
     "build": "tsc -b",

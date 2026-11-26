@@ -24,7 +24,7 @@ async function execCli(root: string, args: string[], interactiveInput?: string) 
   if (interactiveInput !== undefined) {
     input.end(interactiveInput);
   }
-  const code = await runCli(['node', 'compass', ...args], {
+  const code = await runCli(['node', 'agent-guard', ...args], {
     projectRoot: root,
     stdout: out.stream,
     stderr: err.stream,
@@ -246,22 +246,9 @@ describe('AgentGuardrail CLI', () => {
 
     const res = await runSubprocess(['init', '--name', 'Bin App', '--json'], {
       AGENT_GUARDRAIL_ROOT: root,
-      BUILD_COMPASS_ROOT: '/tmp/ignored-legacy-path',
     });
     expect(res.code).toBe(0);
     expect(JSON.parse(res.stdout)).toMatchObject({ name: 'Bin App' });
-
-    const legacyRoot = await mkdtemp(path.join(os.tmpdir(), 'agent-guardrail-legacy-'));
-    try {
-      const legacyRes = await runSubprocess(['init', '--name', 'Legacy App', '--json'], {
-        AGENT_GUARDRAIL_ROOT: '',
-        BUILD_COMPASS_ROOT: legacyRoot,
-      });
-      expect(legacyRes.code).toBe(0);
-      expect(JSON.parse(legacyRes.stdout)).toMatchObject({ name: 'Legacy App' });
-    } finally {
-      await rm(legacyRoot, { recursive: true, force: true });
-    }
   });
 
   it('supports --provenance host_observed, --exit-code, and --require-trusted in CLI verify/complete', async () => {

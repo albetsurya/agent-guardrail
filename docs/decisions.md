@@ -29,3 +29,9 @@ CLI and MCP server call the same domain services. Claude Code, Codex, Cursor, An
 **Status:** Accepted
 
 The AI agent can draft a brief or scope-change proposal but cannot approve it. Only a separately confirmed user decision may change approved scope.
+
+## ADR-0006 — Consolidated 6-tool MCP surface and clean v0.1.0 naming
+
+**Status:** Accepted
+
+Before the `v0.1.0` public release, the MCP adapter surface was consolidated from 26 granular tools down to **6 cohesive action-grouped tools** (`guardrail_read`, `guardrail_project`, `guardrail_plan`, `guardrail_scope_guard`, `guardrail_verify`, `guardrail_handoff`) with `guardrail://` resource URIs. This drastically reduces LLM context-window token usage when AgentGuardrail runs alongside other MCP servers. Pre-release legacy naming (`CompassError`, `.buildcompass/`, `BUILD_COMPASS_*`, `build-compass-mcp`, `compass` bin) was removed to avoid pre-1.0 technical debt.

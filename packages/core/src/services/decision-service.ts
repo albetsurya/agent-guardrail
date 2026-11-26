@@ -1,4 +1,4 @@
-import { CompassError, ValidationError } from '../errors.js';
+import { GuardrailError, ValidationError } from '../errors.js';
 import { type Decision, DecisionSchema, type DecisionView } from '../models.js';
 import type { StorageEngine } from '../storage.js';
 
@@ -50,7 +50,7 @@ export class DecisionService {
         }
         const alreadySupersededBy = existing.find((item) => item.supersedes_id === input.supersedesId);
         if (alreadySupersededBy) {
-          throw new CompassError(
+          throw new GuardrailError(
             `Decision ${input.supersedesId} is already superseded by ${alreadySupersededBy.id}.`,
             'INVALID_STATE',
           );

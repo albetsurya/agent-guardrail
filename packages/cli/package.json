@@ -1,16 +1,35 @@
 {
   "name": "@agent-guardrail/cli",
   "version": "0.1.0",
-  "private": true,
+  "license": "MIT",
+  "description": "Terminal CLI (agent-guard) for AgentGuardrail project discovery, scope guardrails, verification gates, and handoffs.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/albetsurya/agent-guardrail.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/albetsurya/agent-guardrail#readme",
+  "bugs": "https://github.com/albetsurya/agent-guardrail/issues",
+  "keywords": [
+    "ai-agent",
+    "cli",
+    "guardrails",
+    "vibe-coding",
+    "developer-tools"
+  ],
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "files": [
     "dist",
     "!dist/.tsbuildinfo"
   ],
   "bin": {
-    "agent-guard": "./dist/index.js",
-    "aguard": "./dist/index.js",
-    "compass": "./dist/index.js"
+    "agent-guard": "./dist/index.js"
   },
   "scripts": {
     "build": "tsc -b",

@@ -1,9 +1,9 @@
 {
   "mcpServers": {
     "agent-guardrail": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"],
-      "env": { "AGENT_GUARDRAIL_ROOT": "/ABSOLUTE/PATH/TO/TARGET/PROJECT" }
+      "command": "npx",
+      "args": ["-y", "@agent-guardrail/mcp-server"],
+      "env": { "AGENT_GUARDRAIL_ROOT": "." }
     }
   }
 }

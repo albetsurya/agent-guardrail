@@ -48,3 +48,7 @@ jobs:
 
       - name: Build workspace
         run: pnpm build
+
+      - name: Verify release readiness & npm pack tarballs
+        if: matrix.os == 'ubuntu-latest'
+        run: pnpm verify:release

@@ -11,8 +11,6 @@ export type GuardrailErrorCode =
   | 'CORRUPT_PROJECT_STATE'
   | 'LOCK_TIMEOUT';
 
-export type CompassErrorCode = GuardrailErrorCode;
-
 export class GuardrailError extends Error {
   constructor(
     message: string,
@@ -22,8 +20,6 @@ export class GuardrailError extends Error {
     this.name = 'GuardrailError';
   }
 }
-
-export const CompassError = GuardrailError;
 
 export class NotInitializedError extends GuardrailError {
   constructor(message = 'AgentGuardrail is not initialized in this directory.') {

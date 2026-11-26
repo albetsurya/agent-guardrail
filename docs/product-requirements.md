@@ -34,7 +34,7 @@ It complements—not replaces—Git, tests, issue trackers, Spec Kit, OpenSpec, 
 
 ## 5. Core user journey
 
-1. **Initialize** — `compass init` creates a project workspace.
+1. **Initialize** — `agent-guard init` creates a project workspace.
 2. **Discover** — agent asks concise questions about desired outcome, user, problem, platform, constraints and success.
 3. **Define** — produce a short project brief, MVP boundary, explicit non-goals and acceptance outcomes.
 4. **Map** — summarize the existing codebase (or confirm it is greenfield), identify likely architecture areas and unknowns.
@@ -52,7 +52,7 @@ It complements—not replaces—Git, tests, issue trackers, Spec Kit, OpenSpec, 
 - Project brief and scope/non-goals.
 - Milestone and task CRUD.
 - Single active task per project (configurable later).
-- `get_project_compass`, `get_next_action`, `get_task_context`.
+- Project compass, next action, and task context retrieval (`guardrail_read` / `guardrail://` resources).
 - Decision log.
 - Scope-change proposal and approval/rejection record.
 - Verification evidence and task completion gate.

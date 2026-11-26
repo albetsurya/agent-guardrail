@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
-import { constants, existsSync } from 'node:fs';
+import { constants } from 'node:fs';
 import {
   access,
   type FileHandle,
@@ -16,10 +16,9 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { CompassError, CorruptStateError, GuardrailError, NotInitializedError, ValidationError } from './errors.js';
+import { CorruptStateError, GuardrailError, NotInitializedError, ValidationError } from './errors.js';
 
 export const STATE_DIR = '.agentguardrail';
-export const LEGACY_STATE_DIR = '.buildcompass';
 export const COLLECTIONS = new Set([
   'milestones',
   'tasks',
@@ -69,8 +68,6 @@ export function resolveProjectRoot(explicitRoot?: string): string {
   if (explicitRoot) return explicitRoot;
   const canonical = process.env.AGENT_GUARDRAIL_ROOT?.trim();
   if (canonical) return canonical;
-  const legacy = process.env.BUILD_COMPASS_ROOT?.trim();
-  if (legacy) return legacy;
   return process.cwd();
 }
 
@@ -83,13 +80,7 @@ export class StorageEngine {
 
   constructor(projectRoot = resolveProjectRoot(), options: StorageOptions = {}) {
     this.projectRoot = path.resolve(projectRoot);
-    const selectedStateDir =
-      options.stateDir ??
-      (existsSync(path.join(this.projectRoot, STATE_DIR))
-        ? STATE_DIR
-        : existsSync(path.join(this.projectRoot, LEGACY_STATE_DIR))
-          ? LEGACY_STATE_DIR
-          : STATE_DIR);
+    const selectedStateDir = options.stateDir ?? STATE_DIR;
     this.stateRoot = path.join(this.projectRoot, selectedStateDir);
     this.lockTimeoutMs = options.lockTimeoutMs ?? 3000;
     this.lockStaleMs = options.lockStaleMs ?? 30000;
@@ -137,7 +128,7 @@ export class StorageEngine {
   async ensureSafeDirectory(targetDirectory: string): Promise<void> {
     const relative = path.relative(this.projectRoot, targetDirectory);
     if (relative.startsWith('..') || path.isAbsolute(relative)) {
-      throw new CompassError('Requested directory is outside the configured project root.', 'PATH_OUTSIDE_PROJECT');
+      throw new GuardrailError('Requested directory is outside the configured project root.', 'PATH_OUTSIDE_PROJECT');
     }
 
     const canonicalProjectRoot = await realpath(this.projectRoot);
@@ -149,13 +140,16 @@ export class StorageEngine {
       try {
         const info = await lstat(current);
         if (info.isSymbolicLink()) {
-          throw new CompassError(
+          throw new GuardrailError(
             `Symlinked state directories are not allowed: ${path.relative(this.projectRoot, current)}`,
             'PATH_OUTSIDE_PROJECT',
           );
         }
         if (!info.isDirectory()) {
-          throw new CompassError(`Expected a directory: ${path.relative(this.projectRoot, current)}`, 'INVALID_STATE');
+          throw new GuardrailError(
+            `Expected a directory: ${path.relative(this.projectRoot, current)}`,
+            'INVALID_STATE',
+          );
         }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -166,7 +160,7 @@ export class StorageEngine {
         }
         const createdInfo = await lstat(current);
         if (createdInfo.isSymbolicLink() || !createdInfo.isDirectory()) {
-          throw new CompassError(
+          throw new GuardrailError(
             `Unsafe directory created: ${path.relative(this.projectRoot, current)}`,
             'PATH_OUTSIDE_PROJECT',
           );
@@ -175,7 +169,7 @@ export class StorageEngine {
 
       const resolved = await realpath(current);
       if (resolved !== canonicalProjectRoot && !resolved.startsWith(`${canonicalProjectRoot}${path.sep}`)) {
-        throw new CompassError('Resolved directory escapes the project root.', 'PATH_OUTSIDE_PROJECT');
+        throw new GuardrailError('Resolved directory escapes the project root.', 'PATH_OUTSIDE_PROJECT');
       }
     }
   }
@@ -183,7 +177,7 @@ export class StorageEngine {
   async assertSafePath(targetPath: string): Promise<void> {
     const relative = path.relative(this.projectRoot, targetPath);
     if (relative.startsWith('..') || path.isAbsolute(relative)) {
-      throw new CompassError('Requested path is outside the configured project root.', 'PATH_OUTSIDE_PROJECT');
+      throw new GuardrailError('Requested path is outside the configured project root.', 'PATH_OUTSIDE_PROJECT');
     }
 
     const parts = relative.split(path.sep).filter(Boolean);
@@ -193,13 +187,16 @@ export class StorageEngine {
       try {
         const info = await lstat(current);
         if (info.isSymbolicLink()) {
-          throw new CompassError(
+          throw new GuardrailError(
             `Symlinked state directories are not allowed: ${path.relative(this.projectRoot, current)}`,
             'PATH_OUTSIDE_PROJECT',
           );
         }
         if (!info.isDirectory()) {
-          throw new CompassError(`Expected a directory: ${path.relative(this.projectRoot, current)}`, 'INVALID_STATE');
+          throw new GuardrailError(
+            `Expected a directory: ${path.relative(this.projectRoot, current)}`,
+            'INVALID_STATE',
+          );
         }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -209,13 +206,13 @@ export class StorageEngine {
     try {
       const targetInfo = await lstat(targetPath);
       if (targetInfo.isSymbolicLink()) {
-        throw new CompassError(
+        throw new GuardrailError(
           `Symlinked state files are not allowed: ${path.relative(this.projectRoot, targetPath)}`,
           'PATH_OUTSIDE_PROJECT',
         );
       }
       if (targetInfo.isDirectory()) {
-        throw new CompassError(`Expected a file: ${path.relative(this.projectRoot, targetPath)}`, 'INVALID_STATE');
+        throw new GuardrailError(`Expected a file: ${path.relative(this.projectRoot, targetPath)}`, 'INVALID_STATE');
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -227,7 +224,7 @@ export class StorageEngine {
         realpath(this.projectRoot),
       ]);
       if (resolvedParent !== canonicalProjectRoot && !resolvedParent.startsWith(`${canonicalProjectRoot}${path.sep}`)) {
-        throw new CompassError('Resolved path escapes the project root.', 'PATH_OUTSIDE_PROJECT');
+        throw new GuardrailError('Resolved path escapes the project root.', 'PATH_OUTSIDE_PROJECT');
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -247,7 +244,7 @@ export class StorageEngine {
         throw new NotInitializedError(`Required project state is missing: ${this.relativePath(targetPath)}`);
       }
       if (code === 'ELOOP') {
-        throw new CompassError(
+        throw new GuardrailError(
           `Symlinked state files are not allowed: ${this.relativePath(targetPath)}`,
           'PATH_OUTSIDE_PROJECT',
         );
@@ -329,7 +326,7 @@ export class StorageEngine {
     try {
       const folderInfo = await lstat(folder);
       if (folderInfo.isSymbolicLink()) {
-        throw new CompassError(
+        throw new GuardrailError(
           `Symlinked state directories are not allowed: ${this.relativePath(folder)}`,
           'PATH_OUTSIDE_PROJECT',
         );
@@ -346,7 +343,7 @@ export class StorageEngine {
     try {
       const info = await lstat(this.stateRoot);
       if (info.isSymbolicLink()) {
-        throw new CompassError(`Symlinked state directories are not allowed: ${STATE_DIR}`, 'PATH_OUTSIDE_PROJECT');
+        throw new GuardrailError(`Symlinked state directories are not allowed: ${STATE_DIR}`, 'PATH_OUTSIDE_PROJECT');
       }
       await access(this.stateRoot, constants.R_OK);
     } catch (error) {
@@ -359,7 +356,7 @@ export class StorageEngine {
 
   /**
    * Serializes mutations within this process and across processes using an
-   * atomic exclusive lockfile inside `.buildcompass/`.
+   * atomic exclusive lockfile inside `.agentguardrail/`.
    */
   async withWriteLock<T>(operation: () => Promise<T>, options: { createStateDir?: boolean } = {}): Promise<T> {
     if (options.createStateDir) {
@@ -410,7 +407,7 @@ export class StorageEngine {
 
           const lockInfo = await lstat(lockPath).catch(() => null);
           if (lockInfo?.isSymbolicLink()) {
-            throw new CompassError(
+            throw new GuardrailError(
               `Symlinked lockfile is not allowed: ${this.relativePath(lockPath)}`,
               'PATH_OUTSIDE_PROJECT',
             );
@@ -420,7 +417,7 @@ export class StorageEngine {
           if (isStale) continue;
 
           if (Date.now() >= deadline) {
-            throw new CompassError(
+            throw new GuardrailError(
               'Timed out waiting for another AgentGuardrail write operation to finish.',
               'LOCK_TIMEOUT',
             );

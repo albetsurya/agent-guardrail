@@ -1,8 +1,29 @@
 {
   "name": "@agent-guardrail/core",
   "version": "0.1.0",
-  "private": true,
+  "license": "MIT",
+  "description": "Local-first domain engine, Zod contracts, and filesystem store for AgentGuardrail.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/albetsurya/agent-guardrail.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/albetsurya/agent-guardrail#readme",
+  "bugs": "https://github.com/albetsurya/agent-guardrail/issues",
+  "keywords": [
+    "ai-agent",
+    "guardrails",
+    "mcp",
+    "workflow",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "files": [
     "dist",
     "!dist/.tsbuildinfo"

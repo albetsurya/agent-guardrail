@@ -26,7 +26,7 @@ AI coding assistants write code rapidly, but conversational *vibe coding* introd
 3. **Unverified "Done" Claims** — Models frequently report tasks finished without running tests or linking verifiable evidence.
 4. **Unclear Next Steps** — Backlogs balloon into speculative lists instead of focusing on one deliverable slice at a time.
 
-**AgentGuardrail** solves this by placing a deterministic, local-first guardrail layer between you and your coding agents. It exposes **26 MCP tools**, **4 resources**, **3 workflow prompts**, a **terminal CLI (`agent-guard`)**, and **portable Agent Skills** backed by human-readable JSON state inside `.agentguardrail/`.
+**AgentGuardrail** solves this by placing a deterministic, local-first guardrail layer between you and your coding agents. It exposes a token-efficient **6-tool MCP contract** (`guardrail_read`, `guardrail_project`, `guardrail_plan`, `guardrail_scope_guard`, `guardrail_verify`, `guardrail_handoff`), **4 resources** (`guardrail://...`), **3 workflow prompts**, a **terminal CLI (`agent-guard`)**, and **portable Agent Skills** backed by human-readable JSON state inside `.agentguardrail/`.
 
 > AgentGuardrail is a **project workflow guardrail**, not an autonomous coding agent or a universal execution security sandbox. MCP governs structured project state and verification evidence; preventing arbitrary host file writes or shell commands outside AgentGuardrail requires each coding host's native hooks and permissions.
 
@@ -62,9 +62,36 @@ Blocking premature task completion until concrete test proof is recorded, then g
 
 ### Prerequisites
 - **Node.js** `22.14+`
-- **pnpm** `10+`
 
-### Installation & Build
+### Zero-Clone Usage (`npx` / `pnpm dlx`)
+
+Run directly in any repository without cloning or building manually:
+
+```bash
+# Run interactive beginner-friendly discovery
+npx @agent-guardrail/cli init --interactive
+
+# Or with pnpm dlx
+pnpm dlx @agent-guardrail/cli init --interactive
+
+# Check repository state & integrity
+npx @agent-guardrail/cli status
+npx @agent-guardrail/cli doctor
+```
+
+Configure your coding agent's MCP server using:
+
+```json
+{
+  "command": "npx",
+  "args": ["-y", "@agent-guardrail/mcp-server"],
+  "env": {
+    "AGENT_GUARDRAIL_ROOT": "/ABSOLUTE/PATH/TO/TARGET/PROJECT"
+  }
+}
+```
+
+### Local Source Setup (Contributors)
 
 ```bash
 git clone https://github.com/albetsurya/agent-guardrail.git
@@ -74,20 +101,8 @@ corepack enable
 pnpm install --frozen-lockfile
 pnpm check
 pnpm build
+pnpm verify:release
 ```
-
-### Initialize in a Target Project
-
-```bash
-# Run interactive beginner-friendly discovery
-node /ABSOLUTE/PATH/TO/agent-guardrail/packages/cli/dist/index.js init --interactive
-
-# Check repository state & integrity
-node /ABSOLUTE/PATH/TO/agent-guardrail/packages/cli/dist/index.js status
-node /ABSOLUTE/PATH/TO/agent-guardrail/packages/cli/dist/index.js doctor
-```
-
-If linked globally (`pnpm link --global` in `packages/cli`), you can use `agent-guard` or `aguard` directly anywhere.
 
 ---
 
@@ -137,9 +152,9 @@ node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJ
 ```
 
 ### Core Guarantees
+- **Token-Efficient MCP Contract**: Only 6 cohesive tools (~77% fewer tool definitions than naive 1:1 mappings) preserve LLM context window space alongside other MCP servers.
 - **Zero Cloud & Zero Telemetry**: 100% local-first execution; `src/` contains zero network clients or arbitrary shell execution (`child_process` banned in core/server source via AST security tests).
-- **Backward Compatibility**: Automatically detects existing `.buildcompass/` state directories while defaulting new projects to `.agentguardrail/`.
-- **Clean Packaging**: Workspace tarballs exclude test suites, `.tsbuildinfo`, `.env`, and runtime state.
+- **Clean Packaging**: Publishable workspace tarballs exclude test suites, `.tsbuildinfo`, `.env`, and runtime state.
 
 ---
 
@@ -148,11 +163,12 @@ node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJ
 - [Product Requirements](docs/product-requirements.md) — Goals, non-goals, and user workflows
 - [Architecture](docs/architecture.md) — Monorepo layout and modular core design
 - [CLI Specification](docs/cli.md) — Complete `agent-guard` command surface and exit codes
-- [MCP Tool Contract](docs/mcp-tools.md) — Schemas for all 26 tools, 4 resources, and 3 prompts
+- [MCP Tool Contract](docs/mcp-tools.md) — Schemas for the 6 tools, 4 `guardrail://` resources, and 3 prompts
+- [End-to-End Walkthrough](examples/workflows/empty-to-done.md) — Complete lifecycle from empty folder to verified handoff
 - [Platform Compatibility](docs/platform-compatibility.md) — Host capabilities and validation status
 - [Platform Install Guide](docs/platform-install.md) — Step-by-step setup per IDE/agent
-- [Security Model](docs/security.md) — Threat model, symlink jails, and secret hygiene
-- [Testing & Release](docs/testing-and-release.md) — Quality gates and automated test suite
+- [Security Model](docs/security.md) & [Security Policy](SECURITY.md) — Threat model, symlink jails, and responsible disclosure
+- [Changelog](CHANGELOG.md) — Release history
 
 ---
 

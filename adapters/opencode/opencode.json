@@ -4,7 +4,7 @@
     "servers": {
       "agent-guardrail": {
         "type": "local",
-        "command": ["node", "/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"],
+        "command": ["npx", "-y", "@agent-guardrail/mcp-server"],
         "cwd": ".",
         "environment": { "AGENT_GUARDRAIL_ROOT": "." }
       }

@@ -1,9 +1,26 @@
 #!/usr/bin/env node
-import { CompassError, type Milestone, ProjectStore, resolveProjectRoot, type Task } from '@agent-guardrail/core';
+import {
+  GuardrailError,
+  type Milestone,
+  ProjectStore,
+  resolveProjectRoot,
+  type Task,
+  ValidationError,
+} from '@agent-guardrail/core';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
 
+const readTargetSchema = z.enum([
+  'compass',
+  'next_action',
+  'scope',
+  'milestones',
+  'tasks',
+  'task_context',
+  'decisions',
+  'handoff',
+]);
 const milestoneStatusSchema = z.enum(['planned', 'active', 'completed', 'cancelled']);
 const taskStatusSchema = z.enum(['backlog', 'ready', 'in_progress', 'review', 'blocked', 'done', 'cancelled']);
 const criterionStatusSchema = z.enum(['pending', 'satisfied', 'not_satisfied']);
@@ -19,6 +36,13 @@ function store(): ProjectStore {
   return new ProjectStore(resolveProjectRoot());
 }
 
+function requireField<T>(value: T | undefined, field: string, action: string): T {
+  if (value === undefined) {
+    throw new ValidationError(`${field} is required for action "${action}".`);
+  }
+  return value;
+}
+
 function ok(value: unknown) {
   const text = JSON.stringify(value, null, 2);
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
@@ -32,7 +56,7 @@ function ok(value: unknown) {
 
 function fail(error: unknown) {
   const message = error instanceof Error ? error.message : 'Unknown AgentGuardrail error.';
-  const code = error instanceof CompassError ? error.code : 'INTERNAL_ERROR';
+  const code = error instanceof GuardrailError ? error.code : 'INTERNAL_ERROR';
   return {
     content: [{ type: 'text' as const, text: JSON.stringify({ ok: false, code, error: message }) }],
     isError: true,
@@ -62,149 +86,82 @@ function jsonResource(uri: URL, payload: unknown) {
 export function createServer(): McpServer {
   const server = new McpServer({ name: 'AgentGuardrail', version: '0.1.0' });
 
-  // --- Read tools ---
+  // --- 1. Read tool ---
 
   server.registerTool(
-    'get_project_compass',
+    'guardrail_read',
     {
       description:
-        'Read the approved project goal, target user, MVP scope, current milestone, active task, next action and pending scope proposals.',
-      inputSchema: z.object({ include_details: z.boolean().optional() }),
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    async ({ include_details }) => run(() => store().compass(Boolean(include_details))),
-  );
-
-  server.registerTool(
-    'get_scope',
-    {
-      description: 'Read the current MVP scope, non-goals, deferred ideas, and pending scope proposals.',
-      inputSchema: z.object({}),
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    async () => run(() => store().getScopeWithProposals()),
-  );
-
-  server.registerTool(
-    'get_task_context',
-    {
-      description:
-        'Read a task together with its milestone, acceptance criteria, allowed paths, dependencies, verification evidence, and related decisions.',
-      inputSchema: z.object({ task_id: z.string().min(1) }),
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    async ({ task_id }) => run(() => store().getTaskContext(task_id)),
-  );
-
-  server.registerTool(
-    'get_next_action',
-    {
-      description: 'Return one actionable next step and rationale so the coding agent stays focused on a small slice.',
-      inputSchema: z.object({ milestone_id: z.string().optional() }),
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    async ({ milestone_id }) =>
-      run(async () => {
-        const next = await store().getNextAction(milestone_id);
-        return next ?? { message: 'No ready task exists. Ask the user what outcome should be tackled next.' };
-      }),
-  );
-
-  server.registerTool(
-    'list_milestones',
-    {
-      description: 'List ordered project milestones, optionally filtered by status.',
-      inputSchema: z.object({ status: milestoneStatusSchema.optional() }),
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    async ({ status }) => run(() => store().listMilestones(status as Milestone['status'] | undefined)),
-  );
-
-  server.registerTool(
-    'list_tasks',
-    {
-      description: 'List project tasks, optionally filtered by milestone or status.',
+        'Read AgentGuardrail project state: compass (default), next_action, scope, milestones, tasks, task_context, decisions, or handoff.',
       inputSchema: z.object({
-        milestone: z.string().optional(),
-        status: taskStatusSchema.optional(),
-        limit: z.number().int().positive().optional(),
-      }),
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    async ({ milestone, status, limit }) =>
-      run(async () => {
-        const tasks = await store().listTasks(status as Task['status'] | undefined, milestone);
-        return limit === undefined ? tasks : tasks.slice(0, limit);
-      }),
-  );
-
-  server.registerTool(
-    'get_decisions',
-    {
-      description: 'Retrieve immutable project decisions with optional query filtering and supersession status.',
-      inputSchema: z.object({
+        target: readTargetSchema.optional(),
+        task_id: z.string().min(1).optional(),
+        milestone_id: z.string().optional(),
+        status: z.string().optional(),
         query: z.string().optional(),
+        session_id: z.string().min(1).optional(),
         limit: z.number().int().positive().optional(),
+        include_details: z.boolean().optional(),
         include_superseded: z.boolean().optional(),
       }),
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    async ({ query, limit, include_superseded }) =>
-      run(() =>
-        store().getDecisions({
-          ...(query === undefined ? {} : { query }),
-          ...(limit === undefined ? {} : { limit }),
-          ...(include_superseded === undefined ? {} : { includeSuperseded: include_superseded }),
-        }),
-      ),
-  );
-
-  server.registerTool(
-    'get_session_handoff',
-    {
-      description: 'Retrieve a specific session handoff by session_id, or the latest handoff if omitted.',
-      inputSchema: z.object({ session_id: z.string().min(1).optional() }),
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    async ({ session_id }) =>
+    async ({
+      target = 'compass',
+      task_id,
+      milestone_id,
+      status,
+      query,
+      session_id,
+      limit,
+      include_details,
+      include_superseded,
+    }) =>
       run(async () => {
-        if (session_id) return store().getHandoff(session_id);
-        return (await store().latestHandoff()) ?? { message: 'No previous handoff exists.' };
+        const s = store();
+        switch (target) {
+          case 'compass':
+            return s.compass(Boolean(include_details));
+          case 'next_action': {
+            const next = await s.getNextAction(milestone_id);
+            return next ?? { message: 'No ready task exists. Ask the user what outcome should be tackled next.' };
+          }
+          case 'scope':
+            return s.getScopeWithProposals();
+          case 'milestones': {
+            const parsedStatus = status ? milestoneStatusSchema.parse(status) : undefined;
+            return s.listMilestones(parsedStatus as Milestone['status'] | undefined);
+          }
+          case 'tasks': {
+            const parsedStatus = status ? taskStatusSchema.parse(status) : undefined;
+            const tasks = await s.listTasks(parsedStatus as Task['status'] | undefined, milestone_id);
+            return limit === undefined ? tasks : tasks.slice(0, limit);
+          }
+          case 'task_context':
+            return s.getTaskContext(requireField(task_id, 'task_id', target));
+          case 'decisions':
+            return s.getDecisions({
+              ...(query === undefined ? {} : { query }),
+              ...(limit === undefined ? {} : { limit }),
+              ...(include_superseded === undefined ? {} : { includeSuperseded: include_superseded }),
+            });
+          case 'handoff':
+            if (session_id) return s.getHandoff(session_id);
+            return (await s.latestHandoff()) ?? { message: 'No previous handoff exists.' };
+        }
       }),
   );
 
-  server.registerTool(
-    'get_latest_handoff',
-    {
-      description: 'Retrieve the latest cross-agent session handoff.',
-      inputSchema: z.object({}),
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    async () => run(async () => (await store().latestHandoff()) ?? { message: 'No previous handoff exists.' }),
-  );
-
-  // --- Write tools ---
+  // --- 2. Project initialization, brief, and scope ---
 
   server.registerTool(
-    'initialize_project',
+    'guardrail_project',
     {
-      description:
-        'Initialize AgentGuardrail inside the configured project root. Refuses to overwrite existing state unless overwrite=true.',
+      description: 'Initialize a project or draft/approve the project brief and MVP scope boundary.',
       inputSchema: z.object({
-        name: z.string().min(1).max(100),
+        action: z.enum(['initialize', 'save_brief', 'approve_brief', 'save_scope', 'approve_scope']),
+        name: z.string().min(1).max(100).optional(),
         overwrite: z.boolean().optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ name, overwrite }) => run(() => store().initialize(name, Boolean(overwrite))),
-  );
-
-  server.registerTool(
-    'save_project_brief',
-    {
-      description:
-        'Save progressive draft updates to the project brief. It remains unapproved until the human explicitly approves it.',
-      inputSchema: z.object({
         outcome: z.string().optional(),
         target_user: z.string().optional(),
         problem: z.string().optional(),
@@ -214,299 +171,185 @@ export function createServer(): McpServer {
         constraints: z.array(z.string()).optional(),
         assumptions: z.array(z.string()).optional(),
         open_questions: z.array(z.string()).optional(),
-        expected_revision: z.number().int().positive().optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ expected_revision, ...fields }) => run(() => store().saveBrief(fields, expected_revision)),
-  );
-
-  server.registerTool(
-    'approve_project_brief',
-    {
-      description: 'Approve a draft brief only after the user has explicitly confirmed the exact brief.',
-      inputSchema: z.object({
-        user_confirmed: z.boolean(),
-        expected_revision: z.number().int().positive().optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ user_confirmed, expected_revision }) => run(() => store().approveBrief(user_confirmed, expected_revision)),
-  );
-
-  server.registerTool(
-    'save_project_scope',
-    {
-      description: 'Save a draft MVP boundary with in-scope items, non-goals and deferred ideas.',
-      inputSchema: z.object({
-        in_scope: z.array(z.string()),
-        non_goals: z.array(z.string()),
+        in_scope: z.array(z.string()).optional(),
+        non_goals: z.array(z.string()).optional(),
         deferred: z.array(z.string()).optional(),
+        user_confirmed: z.boolean().optional(),
+        expected_revision: z.number().int().positive().optional(),
         expected_version: z.number().int().positive().optional(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ in_scope, non_goals, deferred, expected_version }) =>
-      run(() => store().saveScope(in_scope, non_goals, deferred ?? [], expected_version)),
-  );
-
-  server.registerTool(
-    'approve_project_scope',
-    {
-      description: 'Approve the current MVP boundary only after the user has explicitly confirmed it.',
-      inputSchema: z.object({
-        user_confirmed: z.boolean(),
-        expected_version: z.number().int().positive().optional(),
+    async ({ action, ...args }) =>
+      run(async () => {
+        const s = store();
+        switch (action) {
+          case 'initialize':
+            return s.initialize(requireField(args.name, 'name', action), Boolean(args.overwrite));
+          case 'save_brief':
+            return s.saveBrief(
+              {
+                ...(args.outcome === undefined ? {} : { outcome: args.outcome }),
+                ...(args.target_user === undefined ? {} : { target_user: args.target_user }),
+                ...(args.problem === undefined ? {} : { problem: args.problem }),
+                ...(args.proposed_solution === undefined ? {} : { proposed_solution: args.proposed_solution }),
+                ...(args.primary_journey === undefined ? {} : { primary_journey: args.primary_journey }),
+                ...(args.success_criteria === undefined ? {} : { success_criteria: args.success_criteria }),
+                ...(args.constraints === undefined ? {} : { constraints: args.constraints }),
+                ...(args.assumptions === undefined ? {} : { assumptions: args.assumptions }),
+                ...(args.open_questions === undefined ? {} : { open_questions: args.open_questions }),
+              },
+              args.expected_revision,
+            );
+          case 'approve_brief':
+            return s.approveBrief(requireField(args.user_confirmed, 'user_confirmed', action), args.expected_revision);
+          case 'save_scope':
+            return s.saveScope(
+              requireField(args.in_scope, 'in_scope', action),
+              requireField(args.non_goals, 'non_goals', action),
+              args.deferred ?? [],
+              args.expected_version,
+            );
+          case 'approve_scope':
+            return s.approveScope(requireField(args.user_confirmed, 'user_confirmed', action), args.expected_version);
+        }
       }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ user_confirmed, expected_version }) => run(() => store().approveScope(user_confirmed, expected_version)),
   );
 
-  server.registerTool(
-    'create_milestone',
-    {
-      description: 'Create an ordered milestone with outcome and dependency validation.',
-      inputSchema: z.object({
-        title: z.string().min(1).max(160),
-        outcome: z.string().min(1),
-        order: z.number().int().positive().optional(),
-        status: milestoneStatusSchema.optional(),
-        dependencies: z.array(z.string()).optional(),
-        idempotency_key: z.string().min(1).max(128).optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ idempotency_key, ...args }) =>
-      run(() =>
-        store().withIdempotency('create_milestone', idempotency_key, () =>
-          store().createMilestone({
-            title: args.title,
-            outcome: args.outcome,
-            ...(args.order === undefined ? {} : { order: args.order }),
-            ...(args.status === undefined ? {} : { status: args.status }),
-            ...(args.dependencies === undefined ? {} : { dependencies: args.dependencies }),
-          }),
-        ),
-      ),
-  );
+  // --- 3. Milestones & Tasks ---
 
   server.registerTool(
-    'create_task',
+    'guardrail_plan',
     {
-      description: 'Create a focused task with an objective, acceptance criteria and a verification plan.',
+      description: 'Create milestones/tasks, update task details or status, and update acceptance criteria.',
       inputSchema: z.object({
-        title: z.string().min(1).max(160),
-        objective: z.string().min(1),
-        why: z.string().optional(),
-        milestone: z.string().optional(),
-        acceptance_criteria: z.array(z.string()).min(1),
-        verification_plan: z.array(z.string()).min(1),
-        allowed_paths: z.array(z.string()).optional(),
-        risk: z.enum(['low', 'medium', 'high']).optional(),
-        dependencies: z.array(z.string()).optional(),
-        idempotency_key: z.string().min(1).max(128).optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ idempotency_key, ...args }) =>
-      run(() =>
-        store().withIdempotency('create_task', idempotency_key, () =>
-          store().createTask({
-            title: args.title,
-            objective: args.objective,
-            ...(args.why === undefined ? {} : { why: args.why }),
-            ...(args.milestone === undefined ? {} : { milestone: args.milestone }),
-            acceptanceCriteria: args.acceptance_criteria,
-            verificationPlan: args.verification_plan,
-            ...(args.allowed_paths === undefined ? {} : { allowedPaths: args.allowed_paths }),
-            ...(args.risk === undefined ? {} : { risk: args.risk }),
-            ...(args.dependencies === undefined ? {} : { dependencies: args.dependencies }),
-          }),
-        ),
-      ),
-  );
-
-  server.registerTool(
-    'update_task',
-    {
-      description: 'Update mutable task fields and/or status with dependency-cycle and state-machine enforcement.',
-      inputSchema: z.object({
-        task_id: z.string().min(1),
+        action: z.enum(['create_milestone', 'create_task', 'update_task', 'update_criterion']),
         title: z.string().min(1).max(160).optional(),
+        outcome: z.string().min(1).optional(),
+        order: z.number().int().positive().optional(),
         objective: z.string().min(1).optional(),
         why: z.string().optional(),
         milestone: z.string().optional(),
-        allowed_paths: z.array(z.string()).optional(),
+        acceptance_criteria: z.array(z.string()).min(1).optional(),
         verification_plan: z.array(z.string()).min(1).optional(),
+        allowed_paths: z.array(z.string()).optional(),
         risk: z.enum(['low', 'medium', 'high']).optional(),
         dependencies: z.array(z.string()).optional(),
-        status: taskStatusSchema.optional(),
+        task_id: z.string().min(1).optional(),
+        criterion_id: z.string().min(1).optional(),
+        status: z.string().optional(),
         reason: z.string().optional(),
         expected_revision: z.number().int().positive().optional(),
+        idempotency_key: z.string().min(1).max(128).optional(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ task_id, status, reason, expected_revision, ...patch }) =>
-      run(() => {
+    async ({ action, idempotency_key, ...args }) =>
+      run(async () => {
         const s = store();
-        return s.storage.withWriteLock(async () => {
-          const hasFieldPatch =
-            patch.title !== undefined ||
-            patch.objective !== undefined ||
-            patch.why !== undefined ||
-            patch.milestone !== undefined ||
-            patch.allowed_paths !== undefined ||
-            patch.verification_plan !== undefined ||
-            patch.risk !== undefined ||
-            patch.dependencies !== undefined;
-
-          let current = await s.getTask(task_id);
-          let nextExpected = expected_revision;
-
-          if (hasFieldPatch) {
-            current = await s.updateTask(
-              task_id,
-              {
-                ...(patch.title === undefined ? {} : { title: patch.title }),
-                ...(patch.objective === undefined ? {} : { objective: patch.objective }),
-                ...(patch.why === undefined ? {} : { why: patch.why }),
-                ...(patch.milestone === undefined ? {} : { milestone: patch.milestone }),
-                ...(patch.allowed_paths === undefined ? {} : { allowedPaths: patch.allowed_paths }),
-                ...(patch.verification_plan === undefined ? {} : { verificationPlan: patch.verification_plan }),
-                ...(patch.risk === undefined ? {} : { risk: patch.risk }),
-                ...(patch.dependencies === undefined ? {} : { dependencies: patch.dependencies }),
-              },
-              nextExpected,
+        switch (action) {
+          case 'create_milestone':
+            return s.withIdempotency('create_milestone', idempotency_key, () =>
+              s.createMilestone({
+                title: requireField(args.title, 'title', action),
+                outcome: requireField(args.outcome, 'outcome', action),
+                ...(args.order === undefined ? {} : { order: args.order }),
+                ...(args.status === undefined ? {} : { status: milestoneStatusSchema.parse(args.status) }),
+                ...(args.dependencies === undefined ? {} : { dependencies: args.dependencies }),
+              }),
             );
-            nextExpected = current.revision;
-          }
+          case 'create_task':
+            return s.withIdempotency('create_task', idempotency_key, () =>
+              s.createTask({
+                title: requireField(args.title, 'title', action),
+                objective: requireField(args.objective, 'objective', action),
+                acceptanceCriteria: requireField(args.acceptance_criteria, 'acceptance_criteria', action),
+                verificationPlan: requireField(args.verification_plan, 'verification_plan', action),
+                ...(args.why === undefined ? {} : { why: args.why }),
+                ...(args.milestone === undefined ? {} : { milestone: args.milestone }),
+                ...(args.allowed_paths === undefined ? {} : { allowedPaths: args.allowed_paths }),
+                ...(args.risk === undefined ? {} : { risk: args.risk }),
+                ...(args.dependencies === undefined ? {} : { dependencies: args.dependencies }),
+              }),
+            );
+          case 'update_task': {
+            const taskId = requireField(args.task_id, 'task_id', action);
+            const parsedStatus = args.status === undefined ? undefined : taskStatusSchema.parse(args.status);
+            return s.storage.withWriteLock(async () => {
+              const hasFieldPatch =
+                args.title !== undefined ||
+                args.objective !== undefined ||
+                args.why !== undefined ||
+                args.milestone !== undefined ||
+                args.allowed_paths !== undefined ||
+                args.verification_plan !== undefined ||
+                args.risk !== undefined ||
+                args.dependencies !== undefined;
 
-          if (status !== undefined) {
-            current = await s.updateTaskStatus(task_id, status, {
-              ...(reason === undefined ? {} : { reason }),
-              ...(nextExpected === undefined ? {} : { expectedRevision: nextExpected }),
+              let current = await s.getTask(taskId);
+              let nextExpected = args.expected_revision;
+
+              if (hasFieldPatch) {
+                current = await s.updateTask(
+                  taskId,
+                  {
+                    ...(args.title === undefined ? {} : { title: args.title }),
+                    ...(args.objective === undefined ? {} : { objective: args.objective }),
+                    ...(args.why === undefined ? {} : { why: args.why }),
+                    ...(args.milestone === undefined ? {} : { milestone: args.milestone }),
+                    ...(args.allowed_paths === undefined ? {} : { allowedPaths: args.allowed_paths }),
+                    ...(args.verification_plan === undefined ? {} : { verificationPlan: args.verification_plan }),
+                    ...(args.risk === undefined ? {} : { risk: args.risk }),
+                    ...(args.dependencies === undefined ? {} : { dependencies: args.dependencies }),
+                  },
+                  nextExpected,
+                );
+                nextExpected = current.revision;
+              }
+
+              if (parsedStatus !== undefined) {
+                current = await s.updateTaskStatus(taskId, parsedStatus, {
+                  ...(args.reason === undefined ? {} : { reason: args.reason }),
+                  ...(nextExpected === undefined ? {} : { expectedRevision: nextExpected }),
+                });
+              }
+
+              return current;
             });
           }
-
-          return current;
-        });
+          case 'update_criterion':
+            return s.updateAcceptanceCriterion(
+              requireField(args.task_id, 'task_id', action),
+              requireField(args.criterion_id, 'criterion_id', action),
+              criterionStatusSchema.parse(requireField(args.status, 'status', action)),
+              args.expected_revision,
+            );
+        }
       }),
   );
 
+  // --- 4. Scope guard & Decisions ---
+
   server.registerTool(
-    'update_task_status',
+    'guardrail_scope_guard',
     {
       description:
-        'Move a task through a valid state transition. Completion is rejected until verification gates pass.',
+        'Check request alignment, propose or decide scope changes (never self-approved), or append immutable decisions.',
       inputSchema: z.object({
-        task_id: z.string().min(1),
-        status: taskStatusSchema,
-        reason: z.string().optional(),
-        expected_revision: z.number().int().positive().optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ task_id, status, reason, expected_revision }) =>
-      run(() =>
-        store().updateTaskStatus(task_id, status, {
-          ...(reason === undefined ? {} : { reason }),
-          ...(expected_revision === undefined ? {} : { expectedRevision: expected_revision }),
-        }),
-      ),
-  );
-
-  server.registerTool(
-    'update_acceptance_criterion',
-    {
-      description: 'Update one task acceptance criterion based on actual work or human verification.',
-      inputSchema: z.object({
-        task_id: z.string().min(1),
-        criterion_id: z.string().min(1),
-        status: criterionStatusSchema,
-        expected_revision: z.number().int().positive().optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ task_id, criterion_id, status, expected_revision }) =>
-      run(() => store().updateAcceptanceCriterion(task_id, criterion_id, status, expected_revision)),
-  );
-
-  server.registerTool(
-    'record_alignment_check',
-    {
-      description:
-        'Record whether a new request is aligned, needs_clarification, or scope_change. A scope_change automatically creates a pending proposal without self-approving.',
-      inputSchema: z.object({
-        request_summary: z.string().min(1),
-        status: alignmentStatusSchema,
-        rationale: z.string().min(1),
+        action: z.enum(['check_alignment', 'propose_change', 'decide_change', 'record_decision']),
+        request_summary: z.string().min(1).optional(),
+        status: alignmentStatusSchema.optional(),
+        rationale: z.string().min(1).optional(),
         impact: z.string().optional(),
         proposed_delta: z.array(z.string()).optional(),
-        idempotency_key: z.string().min(1).max(128).optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ request_summary, status, rationale, impact, proposed_delta, idempotency_key }) =>
-      run(() =>
-        store().withIdempotency('record_alignment_check', idempotency_key, () =>
-          store().recordAlignmentCheck({
-            requestSummary: request_summary,
-            status,
-            rationale,
-            ...(impact === undefined ? {} : { impact }),
-            ...(proposed_delta === undefined ? {} : { proposedDelta: proposed_delta }),
-          }),
-        ),
-      ),
-  );
-
-  server.registerTool(
-    'propose_scope_change',
-    {
-      description: 'Create a pending scope-change proposal. The agent cannot approve its own proposal.',
-      inputSchema: z.object({
-        title: z.string().min(1),
-        reason: z.string().min(1),
-        impact: z.string().optional(),
-        proposed_delta: z.array(z.string()).optional(),
-        idempotency_key: z.string().min(1).max(128).optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ title, reason, impact, proposed_delta, idempotency_key }) =>
-      run(() =>
-        store().withIdempotency('propose_scope_change', idempotency_key, () =>
-          store().proposeScopeChange(title, reason, impact, proposed_delta),
-        ),
-      ),
-  );
-
-  server.registerTool(
-    'decide_scope_change',
-    {
-      description: 'Record an approve, reject or defer decision only after explicit human confirmation.',
-      inputSchema: z.object({
-        proposal_id: z.string().min(1),
-        decision: decisionSchema,
-        user_confirmed: z.boolean(),
+        title: z.string().min(1).max(160).optional(),
+        reason: z.string().min(1).optional(),
+        proposal_id: z.string().min(1).optional(),
+        decision: decisionSchema.optional(),
+        user_confirmed: z.boolean().optional(),
         note: z.string().optional(),
         expected_revision: z.number().int().positive().optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ proposal_id, decision, user_confirmed, note, expected_revision }) =>
-      run(() => store().decideScopeChange(proposal_id, decision, user_confirmed, note, expected_revision)),
-  );
-
-  server.registerTool(
-    'record_decision',
-    {
-      description: 'Append an immutable decision record. Supersede historical decisions rather than rewriting them.',
-      inputSchema: z.object({
-        title: z.string().min(1).max(160),
-        context: z.string().min(1),
-        rationale: z.string().min(1),
+        context: z.string().min(1).optional(),
         alternatives: z.array(z.string()).optional(),
         consequences: z.array(z.string()).optional(),
         author: z.string().optional(),
@@ -515,75 +358,112 @@ export function createServer(): McpServer {
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ idempotency_key, supersedes_id, ...rest }) =>
-      run(() =>
-        store().withIdempotency('record_decision', idempotency_key, () =>
-          store().recordDecision({
-            ...rest,
-            ...(supersedes_id === undefined ? {} : { supersedesId: supersedes_id }),
-          }),
-        ),
-      ),
+    async ({ action, idempotency_key, ...args }) =>
+      run(async () => {
+        const s = store();
+        switch (action) {
+          case 'check_alignment':
+            return s.withIdempotency('record_alignment_check', idempotency_key, () =>
+              s.recordAlignmentCheck({
+                requestSummary: requireField(args.request_summary, 'request_summary', action),
+                status: requireField(args.status, 'status', action),
+                rationale: requireField(args.rationale, 'rationale', action),
+                ...(args.impact === undefined ? {} : { impact: args.impact }),
+                ...(args.proposed_delta === undefined ? {} : { proposedDelta: args.proposed_delta }),
+              }),
+            );
+          case 'propose_change':
+            return s.withIdempotency('propose_scope_change', idempotency_key, () =>
+              s.proposeScopeChange(
+                requireField(args.title, 'title', action),
+                requireField(args.reason, 'reason', action),
+                args.impact,
+                args.proposed_delta,
+              ),
+            );
+          case 'decide_change':
+            return s.decideScopeChange(
+              requireField(args.proposal_id, 'proposal_id', action),
+              requireField(args.decision, 'decision', action),
+              requireField(args.user_confirmed, 'user_confirmed', action),
+              args.note,
+              args.expected_revision,
+            );
+          case 'record_decision':
+            return s.withIdempotency('record_decision', idempotency_key, () =>
+              s.recordDecision({
+                title: requireField(args.title, 'title', action),
+                context: requireField(args.context, 'context', action),
+                rationale: requireField(args.rationale, 'rationale', action),
+                ...(args.alternatives === undefined ? {} : { alternatives: args.alternatives }),
+                ...(args.consequences === undefined ? {} : { consequences: args.consequences }),
+                ...(args.author === undefined ? {} : { author: args.author }),
+                ...(args.supersedes_id === undefined ? {} : { supersedesId: args.supersedes_id }),
+              }),
+            );
+        }
+      }),
   );
 
+  // --- 5. Verification Gate ---
+
   server.registerTool(
-    'record_verification',
+    'guardrail_verify',
     {
       description:
-        'Record verification method, result, evidence, and provenance (agent_reported, host_observed with exit_code, or human_confirmed). Never claim an unrun check passed.',
+        'Record verification evidence with provenance (agent_reported, host_observed with exit_code, human_confirmed) or complete a task.',
       inputSchema: z.object({
+        action: z.enum(['record_verification', 'complete_task']),
         task_id: z.string().min(1),
-        method: z.string().min(1),
-        result: verificationResultSchema,
-        evidence: z.string().min(1),
+        method: z.string().min(1).optional(),
+        result: verificationResultSchema.optional(),
+        evidence: z.string().min(1).optional(),
         provenance: verificationProvenanceSchema.optional(),
         command: z.string().min(1).optional(),
         exit_code: z.number().int().optional(),
         output_excerpt: z.string().min(1).max(4000).optional(),
+        expected_revision: z.number().int().positive().optional(),
+        require_trusted: z.boolean().optional(),
         idempotency_key: z.string().min(1).max(128).optional(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ task_id, method, result, evidence, provenance, command, exit_code, output_excerpt, idempotency_key }) =>
-      run(() =>
-        store().withIdempotency('record_verification', idempotency_key, () =>
-          store().recordVerification(task_id, method, result, evidence, {
-            ...(provenance === undefined ? {} : { provenance }),
-            ...(command === undefined ? {} : { command }),
-            ...(exit_code === undefined ? {} : { exitCode: exit_code }),
-            ...(output_excerpt === undefined ? {} : { outputExcerpt: output_excerpt }),
-          }),
-        ),
-      ),
-  );
-
-  server.registerTool(
-    'complete_task',
-    {
-      description:
-        'Mark a task done only when all required acceptance criteria and verification evidence exist. Includes verification provenance summary.',
-      inputSchema: z.object({
-        task_id: z.string().min(1),
-        expected_revision: z.number().int().positive().optional(),
-        require_trusted: z.boolean().optional(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ task_id, expected_revision, require_trusted }) =>
+    async ({ action, task_id, idempotency_key, ...args }) =>
       run(async () => {
         const s = store();
-        const completed = await s.completeTask(task_id, expected_revision, {
-          ...(require_trusted === undefined ? {} : { requireTrusted: require_trusted }),
-        });
-        const verificationSummary = await s.summarizeVerifications(task_id);
-        return { ...completed, verification_summary: verificationSummary };
+        switch (action) {
+          case 'record_verification':
+            return s.withIdempotency('record_verification', idempotency_key, () =>
+              s.recordVerification(
+                task_id,
+                requireField(args.method, 'method', action),
+                requireField(args.result, 'result', action),
+                requireField(args.evidence, 'evidence', action),
+                {
+                  ...(args.provenance === undefined ? {} : { provenance: args.provenance }),
+                  ...(args.command === undefined ? {} : { command: args.command }),
+                  ...(args.exit_code === undefined ? {} : { exitCode: args.exit_code }),
+                  ...(args.output_excerpt === undefined ? {} : { outputExcerpt: args.output_excerpt }),
+                },
+              ),
+            );
+          case 'complete_task': {
+            const completed = await s.completeTask(task_id, args.expected_revision, {
+              ...(args.require_trusted === undefined ? {} : { requireTrusted: args.require_trusted }),
+            });
+            const verificationSummary = await s.summarizeVerifications(task_id);
+            return { ...completed, verification_summary: verificationSummary };
+          }
+        }
       }),
   );
 
+  // --- 6. Session Handoff ---
+
   server.registerTool(
-    'create_session_handoff',
+    'guardrail_handoff',
     {
-      description: 'Save a concise handoff so another AI agent or future session can resume with project context.',
+      description: 'Save a concise cross-agent handoff so another AI agent or future session can resume seamlessly.',
       inputSchema: z.object({
         summary: z.string().min(1),
         next_action: z.string().min(1),
@@ -614,7 +494,7 @@ export function createServer(): McpServer {
 
   server.registerResource(
     'project-compass',
-    'compass://project/compass',
+    'guardrail://project/compass',
     {
       title: 'AgentGuardrail Project Compass',
       description: 'Approved goal, target user, scope summary, active task, and next action.',
@@ -625,7 +505,7 @@ export function createServer(): McpServer {
 
   server.registerResource(
     'project-scope',
-    'compass://project/scope',
+    'guardrail://project/scope',
     {
       title: 'AgentGuardrail Scope Boundary',
       description: 'Current MVP inclusions, non-goals, deferred items, and pending proposals.',
@@ -636,7 +516,7 @@ export function createServer(): McpServer {
 
   server.registerResource(
     'next-action',
-    'compass://project/next-action',
+    'guardrail://project/next-action',
     {
       title: 'AgentGuardrail Next Action',
       description: 'Single recommended next task and rationale.',
@@ -653,14 +533,14 @@ export function createServer(): McpServer {
 
   server.registerResource(
     'task-context',
-    new ResourceTemplate('compass://tasks/{task_id}', {
+    new ResourceTemplate('guardrail://tasks/{task_id}', {
       list: async () => {
         const tasks = await store()
           .listTasks()
           .catch(() => []);
         return {
           resources: tasks.map((task) => ({
-            uri: `compass://tasks/${task.id}`,
+            uri: `guardrail://tasks/${task.id}`,
             name: `${task.id}: ${task.title}`,
             description: `[${task.status}] ${task.objective}`,
             mimeType: 'application/json',
@@ -696,10 +576,10 @@ export function createServer(): McpServer {
             type: 'text' as const,
             text: [
               'Start AgentGuardrail discovery.',
-              '1. Check get_project_compass; if uninitialized, confirm with the user and call initialize_project.',
+              '1. Check guardrail_read (target="compass"); if uninitialized, confirm with the user and call guardrail_project (action="initialize").',
               '2. Ask one concise plain-language question at a time (outcome, target user, problem, primary journey, constraints).',
-              '3. Save drafts via save_project_brief and save_project_scope, and ask for explicit approval before calling approve_project_brief or approve_project_scope.',
-              '4. Create the first milestone (create_milestone), a small set of initial tasks (create_task), and finish with get_next_action.',
+              '3. Save drafts via guardrail_project (action="save_brief" / "save_scope"), and ask for explicit approval before calling action="approve_brief" or "approve_scope".',
+              '4. Create the first milestone and small set of initial tasks via guardrail_plan (action="create_milestone" / "create_task"), and finish with guardrail_read (target="next_action").',
             ].join('\n'),
           },
         },
@@ -721,9 +601,9 @@ export function createServer(): McpServer {
             type: 'text' as const,
             text: [
               'Before making substantial code changes:',
-              '1. Call get_project_compass and get_next_action.',
+              '1. Call guardrail_read with target="compass" and target="next_action".',
               '2. Compare any new request against the approved brief and scope.',
-              '3. Call record_alignment_check. If status is scope_change, explain the impact and ask the human for approval via decide_scope_change instead of expanding scope silently.',
+              '3. Call guardrail_scope_guard (action="check_alignment"). If status is scope_change, explain the impact and ask the human for approval via action="decide_change" instead of expanding scope silently.',
             ].join('\n'),
           },
         },
@@ -746,8 +626,8 @@ export function createServer(): McpServer {
             text: [
               'Before declaring work complete or switching agents:',
               '1. Inspect actual test/check results. Never mark unrun checks as passed.',
-              '2. Record verification via record_verification and update criteria via update_acceptance_criterion.',
-              '3. Call complete_task, then save a concise handoff via create_session_handoff with exactly one next_action.',
+              '2. Record verification via guardrail_verify (action="record_verification") and update criteria via guardrail_plan (action="update_criterion").',
+              '3. Call guardrail_verify (action="complete_task"), then save a concise handoff via guardrail_handoff with exactly one next_action.',
             ].join('\n'),
           },
         },
@@ -758,8 +638,7 @@ export function createServer(): McpServer {
   return server;
 }
 
-const noAutostart = process.env.AGENT_GUARDRAIL_MCP_NO_AUTOSTART ?? process.env.BUILD_COMPASS_MCP_NO_AUTOSTART;
-if (noAutostart !== '1') {
+if (process.env.AGENT_GUARDRAIL_MCP_NO_AUTOSTART !== '1') {
   void serveStdio(createServer);
   console.error('AgentGuardrail MCP server started on stdio. Logs are sent to stderr.');
 }

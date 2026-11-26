@@ -1,4 +1,4 @@
-import { CompassError, RevisionConflictError, ValidationError } from '../errors.js';
+import { GuardrailError, RevisionConflictError, ValidationError } from '../errors.js';
 import { validateDependencies } from '../graph.js';
 import {
   type Milestone,
@@ -106,7 +106,7 @@ export class PlanningService {
         throw new RevisionConflictError(`milestone ${milestoneId}`, expectedRevision, milestone.revision);
       }
       if (!MILESTONE_TRANSITIONS[milestone.status].includes(status)) {
-        throw new CompassError(`Invalid milestone transition: ${milestone.status} -> ${status}`, 'INVALID_STATE');
+        throw new GuardrailError(`Invalid milestone transition: ${milestone.status} -> ${status}`, 'INVALID_STATE');
       }
       const updated = MilestoneSchema.parse({
         ...milestone,
@@ -224,7 +224,7 @@ export class PlanningService {
       }
 
       if (!TASK_TRANSITIONS[task.status].includes(status)) {
-        throw new CompassError(`Invalid task transition: ${task.status} -> ${status}`, 'INVALID_STATE');
+        throw new GuardrailError(`Invalid task transition: ${task.status} -> ${status}`, 'INVALID_STATE');
       }
 
       let reopenHistory = task.reopen_history;
@@ -240,7 +240,7 @@ export class PlanningService {
         const allTasks = await this.listTasks();
         const otherActive = allTasks.find((item) => item.id !== task.id && item.status === 'in_progress');
         if (otherActive) {
-          throw new CompassError(
+          throw new GuardrailError(
             `Task ${otherActive.id} is already in_progress. Pause, block, or complete it before starting ${task.id}.`,
             'INVALID_STATE',
           );
@@ -249,7 +249,7 @@ export class PlanningService {
         const taskMap = new Map(allTasks.map((item) => [item.id, item]));
         const unfinishedDeps = task.dependencies.filter((depId) => taskMap.get(depId)?.status !== 'done');
         if (unfinishedDeps.length > 0) {
-          throw new CompassError(
+          throw new GuardrailError(
             `Cannot start ${task.id} while dependencies are unfinished: ${unfinishedDeps.join(', ')}`,
             'INVALID_STATE',
           );

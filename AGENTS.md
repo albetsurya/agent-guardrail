@@ -7,7 +7,7 @@ AgentGuardrail keeps AI-assisted software projects aligned with a human-approved
 1. Read `docs/product-requirements.md`, `docs/architecture.md`, `docs/security.md`, and `docs/decisions.md` before implementation.
 2. Node.js 22.14+ and TypeScript are the primary runtime and language. Use pnpm workspaces.
 3. Implement the domain core before the MCP adapter or platform-specific integration.
-4. Keep project state human-readable, Git-friendly, and stored inside `.agentguardrail/` (with backward-compatibility for legacy `.buildcompass/`).
+4. Keep project state human-readable, Git-friendly, and stored inside `.agentguardrail/`.
 5. Do not silently invent product requirements, credentials, integrations, dates, or user preferences.
 6. Ask one concise question at a time during project discovery. Offer sensible defaults and allow the user to defer optional decisions.
 7. Never silently expand the agreed MVP. Record a proposed scope change and ask for approval.

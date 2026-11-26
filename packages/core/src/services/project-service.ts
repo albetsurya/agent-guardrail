@@ -2,8 +2,8 @@ import { lstat, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import {
   ApprovalRequiredError,
-  CompassError,
   CorruptStateError,
+  GuardrailError,
   RevisionConflictError,
   ValidationError,
 } from '../errors.js';
@@ -50,7 +50,7 @@ export class ProjectService {
       async () => {
         const entries = (await readdir(this.storage.stateRoot)).filter((entry) => entry !== LOCK_FILE_NAME);
         if (entries.length > 0 && !overwrite) {
-          throw new CompassError(
+          throw new GuardrailError(
             'An AgentGuardrail project already exists. Use it or back it up before reinitializing.',
             'INVALID_STATE',
           );
@@ -185,7 +185,7 @@ export class ProjectService {
       await this.storage.ensureInitialized();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown project state error.';
-      const code = error instanceof CompassError ? error.code : 'PROJECT_NOT_INITIALIZED';
+      const code = error instanceof GuardrailError ? error.code : 'PROJECT_NOT_INITIALIZED';
       return { ok: false, message, issues: [{ file: stateRel, code, message }] };
     }
 
@@ -221,7 +221,7 @@ export class ProjectService {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
         issues.push({
           file: this.storage.relativePath(dir),
-          code: error instanceof CompassError ? error.code : 'INVALID_STATE',
+          code: error instanceof GuardrailError ? error.code : 'INVALID_STATE',
           message: error instanceof Error ? error.message : 'Failed to inspect collection directory.',
         });
         continue;
@@ -233,7 +233,7 @@ export class ProjectService {
           if (error.code === 'ENOENT') return [];
           issues.push({
             file: this.storage.relativePath(dir),
-            code: error instanceof CompassError ? error.code : 'INVALID_STATE',
+            code: error instanceof GuardrailError ? error.code : 'INVALID_STATE',
             message: error instanceof Error ? error.message : 'Failed to inspect collection directory.',
           });
           return [];
@@ -263,7 +263,7 @@ export class ProjectService {
         } else {
           issues.push({
             file: check.file,
-            code: error instanceof CompassError ? error.code : 'INVALID_STATE',
+            code: error instanceof GuardrailError ? error.code : 'INVALID_STATE',
             message: error instanceof Error ? error.message : 'Unknown validation error.',
           });
         }

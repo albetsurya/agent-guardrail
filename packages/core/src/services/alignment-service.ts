@@ -1,4 +1,4 @@
-import { ApprovalRequiredError, CompassError, RevisionConflictError } from '../errors.js';
+import { ApprovalRequiredError, GuardrailError, RevisionConflictError } from '../errors.js';
 import {
   type AlignmentCheck,
   AlignmentCheckSchema,
@@ -56,7 +56,7 @@ export class AlignmentService {
         throw new RevisionConflictError(`scope proposal ${proposalId}`, expectedRevision, proposal.revision);
       }
       if (proposal.status !== 'pending_approval') {
-        throw new CompassError('Only pending proposals can be decided.', 'INVALID_STATE');
+        throw new GuardrailError('Only pending proposals can be decided.', 'INVALID_STATE');
       }
       const updated = ScopeProposalSchema.parse({
         ...proposal,

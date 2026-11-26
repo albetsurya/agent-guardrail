@@ -1,6 +1,6 @@
 [mcp_servers.agent_guardrail]
-command = "node"
-args = ["/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"]
+command = "npx"
+args = ["-y", "@agent-guardrail/mcp-server"]
 cwd = "/ABSOLUTE/PATH/TO/TARGET/PROJECT"
 
 [mcp_servers.agent_guardrail.env]

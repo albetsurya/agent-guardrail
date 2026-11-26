@@ -2,10 +2,18 @@
   "name": "agent-guardrail",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Universal AI Coding Guardrails — Keep your AI coding agents on course with scope protection, next actions, and verification gates.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/albetsurya/agent-guardrail.git"
+  },
+  "homepage": "https://github.com/albetsurya/agent-guardrail#readme",
+  "bugs": "https://github.com/albetsurya/agent-guardrail/issues",
   "engines": {
-    "node": ">=22.14.0"
+    "node": ">=22.14.0",
+    "pnpm": ">=10.0.0"
   },
   "packageManager": "pnpm@10.0.0",
   "scripts": {
@@ -16,6 +24,8 @@
     "format": "biome format --write .",
     "skills:check": "node scripts/skills.mjs check",
     "skills:sync": "node scripts/skills.mjs sync",
+    "verify:release": "node scripts/verify-release-readiness.mjs",
+    "pack:npm": "node scripts/verify-release-readiness.mjs --pack",
     "check": "pnpm lint && pnpm skills:check && pnpm typecheck && pnpm test"
   },
   "devDependencies": {

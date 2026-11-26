@@ -1,7 +1,7 @@
 import type { Writable } from 'node:stream';
 import {
-  CompassError,
   type Criterion,
+  GuardrailError,
   type Milestone,
   ProjectStore,
   resolveProjectRoot,
@@ -83,7 +83,7 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       if (options.json) {
-        const code = error instanceof CompassError ? error.code : 'INTERNAL_ERROR';
+        const code = error instanceof GuardrailError ? error.code : 'INTERNAL_ERROR';
         writeOut(JSON.stringify({ ok: false, code, error: message }, null, 2));
       } else {
         writeErr(`Error: ${message}`);

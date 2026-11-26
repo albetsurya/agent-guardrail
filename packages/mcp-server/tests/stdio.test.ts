@@ -139,54 +139,42 @@ describe('AgentGuardrail MCP stdio server', () => {
       expect(init.result?.capabilities).toMatchObject({ tools: {}, resources: {}, prompts: {} });
       client.notify('notifications/initialized');
 
-      // List all 26 tools
+      // List all 6 consolidated tools
       const listed = await client.request('tools/list');
       const toolNames = (listed.result?.tools ?? []).map((tool) => tool.name);
+      expect(toolNames).toHaveLength(6);
       for (const expectedTool of [
-        'initialize_project',
-        'get_project_compass',
-        'get_next_action',
-        'get_task_context',
-        'list_milestones',
-        'list_tasks',
-        'get_decisions',
-        'get_session_handoff',
-        'get_latest_handoff',
-        'get_scope',
-        'save_project_brief',
-        'approve_project_brief',
-        'save_project_scope',
-        'approve_project_scope',
-        'create_milestone',
-        'create_task',
-        'update_task',
-        'update_task_status',
-        'update_acceptance_criterion',
-        'record_alignment_check',
-        'propose_scope_change',
-        'decide_scope_change',
-        'record_decision',
-        'record_verification',
-        'complete_task',
-        'create_session_handoff',
+        'guardrail_read',
+        'guardrail_project',
+        'guardrail_plan',
+        'guardrail_scope_guard',
+        'guardrail_verify',
+        'guardrail_handoff',
       ]) {
         expect(toolNames).toContain(expectedTool);
       }
 
       // Uninitialized call returns PROJECT_NOT_INITIALIZED
-      const uninit = await client.callTool('get_project_compass');
+      const uninit = await client.callTool('guardrail_read', { target: 'compass' });
       expect(uninit.result?.isError).toBe(true);
       expect(parseToolText<{ code: string }>(uninit).code).toBe('PROJECT_NOT_INITIALIZED');
 
       // Initialize project via MCP tool
-      const initProj = await client.callTool('initialize_project', { name: 'Booking Course App' });
+      const initProj = await client.callTool('guardrail_project', {
+        action: 'initialize',
+        name: 'Booking Course App',
+      });
       expect(initProj.result?.isError).not.toBe(true);
       expect(initProj.result?.structuredContent).toMatchObject({ name: 'Booking Course App' });
 
       // Progressive brief saving (one question at a time)
-      const draft1 = await client.callTool('save_project_brief', { outcome: 'Students book courses easily' });
+      const draft1 = await client.callTool('guardrail_project', {
+        action: 'save_brief',
+        outcome: 'Students book courses easily',
+      });
       expect(draft1.result?.isError).not.toBe(true);
-      const draft2 = await client.callTool('save_project_brief', {
+      const draft2 = await client.callTool('guardrail_project', {
+        action: 'save_brief',
         target_user: 'Course owners and students',
         problem: 'WhatsApp booking is manual and messy',
         expected_revision: parseToolText<{ revision: number }>(draft1).revision,
@@ -194,7 +182,8 @@ describe('AgentGuardrail MCP stdio server', () => {
       expect(draft2.result?.isError).not.toBe(true);
 
       // Stale revision conflict
-      const stale = await client.callTool('save_project_brief', {
+      const stale = await client.callTool('guardrail_project', {
+        action: 'save_brief',
         outcome: 'Stale write',
         expected_revision: 1,
       });
@@ -202,34 +191,44 @@ describe('AgentGuardrail MCP stdio server', () => {
       expect(parseToolText<{ code: string }>(stale).code).toBe('REVISION_CONFLICT');
 
       // Approval guard
-      const noConfirm = await client.callTool('approve_project_brief', { user_confirmed: false });
+      const noConfirm = await client.callTool('guardrail_project', {
+        action: 'approve_brief',
+        user_confirmed: false,
+      });
       expect(noConfirm.result?.isError).toBe(true);
       expect(parseToolText<{ code: string }>(noConfirm).code).toBe('APPROVAL_REQUIRED');
-      const approvedBrief = await client.callTool('approve_project_brief', { user_confirmed: true });
+      const approvedBrief = await client.callTool('guardrail_project', {
+        action: 'approve_brief',
+        user_confirmed: true,
+      });
       expect(parseToolText<{ status: string }>(approvedBrief).status).toBe('approved');
 
       // Save & approve scope
-      await client.callTool('save_project_scope', {
+      await client.callTool('guardrail_project', {
+        action: 'save_scope',
         in_scope: ['Auth', 'Class list', 'Booking schedule'],
         non_goals: ['Payment gateway'],
       });
-      await client.callTool('approve_project_scope', { user_confirmed: true });
+      await client.callTool('guardrail_project', { action: 'approve_scope', user_confirmed: true });
 
       // Create milestone + idempotent decision
-      const milRes = await client.callTool('create_milestone', {
+      const milRes = await client.callTool('guardrail_plan', {
+        action: 'create_milestone',
         title: 'M1 Foundation',
         outcome: 'Auth and class list work',
         idempotency_key: 'mil-1',
       });
       const milestone = parseToolText<{ id: string }>(milRes);
 
-      const dec1 = await client.callTool('record_decision', {
+      const dec1 = await client.callTool('guardrail_scope_guard', {
+        action: 'record_decision',
         title: 'Use JSON files',
         context: 'MVP local state',
         rationale: 'Zero native DB dependencies',
         idempotency_key: 'dec-1',
       });
-      const dec1Dup = await client.callTool('record_decision', {
+      const dec1Dup = await client.callTool('guardrail_scope_guard', {
+        action: 'record_decision',
         title: 'Use JSON files',
         context: 'MVP local state',
         rationale: 'Zero native DB dependencies',
@@ -238,7 +237,8 @@ describe('AgentGuardrail MCP stdio server', () => {
       expect(parseToolText<{ id: string }>(dec1Dup).id).toBe(parseToolText<{ id: string }>(dec1).id);
 
       // Alignment check detects scope drift -> pending proposal -> explicit decision updates scope
-      const alignRes = await client.callTool('record_alignment_check', {
+      const alignRes = await client.callTool('guardrail_scope_guard', {
+        action: 'check_alignment',
         request_summary: 'Add Stripe payment gateway',
         status: 'scope_change',
         rationale: 'Payment gateway is an explicit non-goal',
@@ -248,25 +248,28 @@ describe('AgentGuardrail MCP stdio server', () => {
       const alignBody = parseToolText<{ proposal: { id: string; status: string } }>(alignRes);
       expect(alignBody.proposal.status).toBe('pending_approval');
 
-      const selfApprove = await client.callTool('decide_scope_change', {
+      const selfApprove = await client.callTool('guardrail_scope_guard', {
+        action: 'decide_change',
         proposal_id: alignBody.proposal.id,
         decision: 'approved',
         user_confirmed: false,
       });
       expect(parseToolText<{ code: string }>(selfApprove).code).toBe('APPROVAL_REQUIRED');
 
-      await client.callTool('decide_scope_change', {
+      await client.callTool('guardrail_scope_guard', {
+        action: 'decide_change',
         proposal_id: alignBody.proposal.id,
         decision: 'approved',
         user_confirmed: true,
         note: 'User approved adding checkout',
       });
 
-      const scopeRes = await client.callTool('get_scope');
+      const scopeRes = await client.callTool('guardrail_read', { target: 'scope' });
       expect(parseToolText<{ in_scope: string[] }>(scopeRes).in_scope).toContain('Stripe checkout');
 
       // Create task, inspect context, progress through verification gate
-      const taskRes = await client.callTool('create_task', {
+      const taskRes = await client.callTool('guardrail_plan', {
+        action: 'create_task',
         title: 'Build class booking endpoint',
         objective: 'Allow student to reserve a slot',
         milestone: milestone.id,
@@ -276,21 +279,38 @@ describe('AgentGuardrail MCP stdio server', () => {
       const task = parseToolText<{ id: string; acceptance_criteria: Array<{ id: string }> }>(taskRes);
       const criterionId = task.acceptance_criteria[0]?.id ?? '';
 
-      const nextAction = await client.callTool('get_next_action', { milestone_id: milestone.id });
+      const nextAction = await client.callTool('guardrail_read', {
+        target: 'next_action',
+        milestone_id: milestone.id,
+      });
       expect(parseToolText<{ task_id: string }>(nextAction).task_id).toBe(task.id);
 
-      await client.callTool('update_task', { task_id: task.id, status: 'in_progress', risk: 'medium' });
-      await client.callTool('update_task_status', { task_id: task.id, status: 'review' });
+      await client.callTool('guardrail_plan', {
+        action: 'update_task',
+        task_id: task.id,
+        status: 'in_progress',
+        risk: 'medium',
+      });
+      await client.callTool('guardrail_plan', {
+        action: 'update_task',
+        task_id: task.id,
+        status: 'review',
+      });
 
-      const unverifiedComplete = await client.callTool('complete_task', { task_id: task.id });
+      const unverifiedComplete = await client.callTool('guardrail_verify', {
+        action: 'complete_task',
+        task_id: task.id,
+      });
       expect(parseToolText<{ code: string }>(unverifiedComplete).code).toBe('VERIFICATION_REQUIRED');
 
-      await client.callTool('update_acceptance_criterion', {
+      await client.callTool('guardrail_plan', {
+        action: 'update_criterion',
         task_id: task.id,
         criterion_id: criterionId,
         status: 'satisfied',
       });
-      const agentVerRes = await client.callTool('record_verification', {
+      const agentVerRes = await client.callTool('guardrail_verify', {
+        action: 'record_verification',
         task_id: task.id,
         method: 'vitest',
         result: 'passed',
@@ -299,13 +319,15 @@ describe('AgentGuardrail MCP stdio server', () => {
       expect(parseToolText<{ provenance: string }>(agentVerRes).provenance).toBe('agent_reported');
 
       // require_trusted rejects agent_reported_only evidence
-      const rejectedTrusted = await client.callTool('complete_task', {
+      const rejectedTrusted = await client.callTool('guardrail_verify', {
+        action: 'complete_task',
         task_id: task.id,
         require_trusted: true,
       });
       expect(parseToolText<{ code: string }>(rejectedTrusted).code).toBe('VERIFICATION_REQUIRED');
 
-      const hostVerRes = await client.callTool('record_verification', {
+      const hostVerRes = await client.callTool('guardrail_verify', {
+        action: 'record_verification',
         task_id: task.id,
         method: 'vitest',
         result: 'passed',
@@ -320,7 +342,11 @@ describe('AgentGuardrail MCP stdio server', () => {
         exit_code: 0,
       });
 
-      const completed = await client.callTool('complete_task', { task_id: task.id, require_trusted: true });
+      const completed = await client.callTool('guardrail_verify', {
+        action: 'complete_task',
+        task_id: task.id,
+        require_trusted: true,
+      });
       expect(parseToolText<{ status: string; verification_summary: { trust_level: string } }>(completed)).toMatchObject(
         {
           status: 'done',
@@ -328,7 +354,7 @@ describe('AgentGuardrail MCP stdio server', () => {
         },
       );
 
-      const taskCtx = await client.callTool('get_task_context', { task_id: task.id });
+      const taskCtx = await client.callTool('guardrail_read', { target: 'task_context', task_id: task.id });
       expect(
         parseToolText<{
           verifications: unknown[];
@@ -342,26 +368,26 @@ describe('AgentGuardrail MCP stdio server', () => {
       expect(parseToolText<{ related_decisions: unknown[] }>(taskCtx).related_decisions).toHaveLength(1);
 
       // Handoff create & retrieve by ID
-      const handoffRes = await client.callTool('create_session_handoff', {
+      const handoffRes = await client.callTool('guardrail_handoff', {
         summary: 'Booking slice verified',
         next_action: 'Start manager dashboard task',
         checks: ['vitest booking.test.ts passed'],
       });
       const handoff = parseToolText<{ id: string }>(handoffRes);
-      const fetchedHandoff = await client.callTool('get_session_handoff', { session_id: handoff.id });
+      const fetchedHandoff = await client.callTool('guardrail_read', { target: 'handoff', session_id: handoff.id });
       expect(parseToolText<{ summary: string }>(fetchedHandoff).summary).toBe('Booking slice verified');
 
       // Verify Resources & Templates
       const resList = await client.request('resources/list');
       const uris = (resList.result?.resources ?? []).map((r) => r.uri);
-      expect(uris).toContain('compass://project/compass');
-      expect(uris).toContain('compass://project/scope');
-      expect(uris).toContain(`compass://tasks/${task.id}`);
+      expect(uris).toContain('guardrail://project/compass');
+      expect(uris).toContain('guardrail://project/scope');
+      expect(uris).toContain(`guardrail://tasks/${task.id}`);
 
-      const readCompass = await client.request('resources/read', { uri: 'compass://project/compass' });
+      const readCompass = await client.request('resources/read', { uri: 'guardrail://project/compass' });
       expect(readCompass.result?.contents?.[0]?.text).toContain('Booking Course App');
 
-      const readTask = await client.request('resources/read', { uri: `compass://tasks/${task.id}` });
+      const readTask = await client.request('resources/read', { uri: `guardrail://tasks/${task.id}` });
       expect(readTask.result?.contents?.[0]?.text).toContain('booking.test.ts: 4 passed');
 
       // Verify Prompts
@@ -370,7 +396,7 @@ describe('AgentGuardrail MCP stdio server', () => {
       expect(promptNames).toEqual(expect.arrayContaining(['project-kickoff', 'stay-on-track', 'verify-and-handoff']));
 
       const promptGet = await client.request('prompts/get', { name: 'stay-on-track' });
-      expect(promptGet.result?.messages?.[0]?.content.text).toContain('record_alignment_check');
+      expect(promptGet.result?.messages?.[0]?.content.text).toContain('guardrail_scope_guard');
 
       expect(client.stderr).toContain('AgentGuardrail MCP server started on stdio.');
     } finally {
@@ -379,23 +405,21 @@ describe('AgentGuardrail MCP stdio server', () => {
     }
   });
 
-  it('respects AGENT_GUARDRAIL_MCP_NO_AUTOSTART and legacy BUILD_COMPASS_MCP_NO_AUTOSTART', async () => {
-    for (const envVar of ['AGENT_GUARDRAIL_MCP_NO_AUTOSTART', 'BUILD_COMPASS_MCP_NO_AUTOSTART']) {
-      const result = await new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
-        const child = spawn(process.execPath, [SERVER_ENTRY], {
-          env: { ...process.env, [envVar]: '1' },
-          stdio: ['pipe', 'pipe', 'pipe'],
-        });
-        let stderr = '';
-        child.stderr.on('data', (chunk: Buffer) => {
-          stderr += chunk.toString('utf8');
-        });
-        child.once('error', reject);
-        child.once('close', (code) => resolve({ code, stderr }));
+  it('respects AGENT_GUARDRAIL_MCP_NO_AUTOSTART', async () => {
+    const result = await new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
+      const child = spawn(process.execPath, [SERVER_ENTRY], {
+        env: { ...process.env, AGENT_GUARDRAIL_MCP_NO_AUTOSTART: '1' },
+        stdio: ['pipe', 'pipe', 'pipe'],
       });
-      expect(result.code).toBe(0);
-      expect(result.stderr).not.toContain('AgentGuardrail MCP server started on stdio.');
-    }
+      let stderr = '';
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+      });
+      child.once('error', reject);
+      child.once('close', (code) => resolve({ code, stderr }));
+    });
+    expect(result.code).toBe(0);
+    expect(result.stderr).not.toContain('AgentGuardrail MCP server started on stdio.');
   });
 
   it('boots real stdio MCP sessions matching all five platform adapter configurations', async () => {
@@ -439,24 +463,27 @@ describe('AgentGuardrail MCP stdio server', () => {
         await client.notify('notifications/initialized');
 
         if (index === 0) {
-          await client.callTool('initialize_project', { name: 'MultiHostFixture' });
-          await client.callTool('save_project_brief', {
+          await client.callTool('guardrail_project', { action: 'initialize', name: 'MultiHostFixture' });
+          await client.callTool('guardrail_project', {
+            action: 'save_brief',
             outcome: 'Cross-host alignment verification',
             target_user: 'Engineers',
             problem: 'Host switching',
           });
-          await client.callTool('approve_project_brief', { user_confirmed: true });
-          await client.callTool('save_project_scope', {
+          await client.callTool('guardrail_project', { action: 'approve_brief', user_confirmed: true });
+          await client.callTool('guardrail_project', {
+            action: 'save_scope',
             in_scope: ['Core CLI'],
             non_goals: ['Cloud sync'],
           });
-          await client.callTool('approve_project_scope', { user_confirmed: true });
+          await client.callTool('guardrail_project', { action: 'approve_scope', user_confirmed: true });
         }
 
-        const compass = await client.callTool('get_project_compass', {});
+        const compass = await client.callTool('guardrail_read', { target: 'compass' });
         expect(parseToolText<{ project: { name: string } }>(compass).project.name).toBe('MultiHostFixture');
 
-        const drift = await client.callTool('record_alignment_check', {
+        const drift = await client.callTool('guardrail_scope_guard', {
+          action: 'check_alignment',
           request_summary: `Cloud sync from ${platform.name}`,
           status: 'scope_change',
           rationale: 'Cloud sync is explicitly out of MVP scope',

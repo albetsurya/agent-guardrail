@@ -1,9 +1,9 @@
 import {
   type AlignmentCheck,
   type Brief,
-  CompassError,
   type DecisionView,
   type DoctorReport,
+  GuardrailError,
   type Handoff,
   type Milestone,
   type NextActionRecommendation,
@@ -15,7 +15,7 @@ import {
 } from '@agent-guardrail/core';
 
 export function exitCodeForError(error: unknown): number {
-  if (!(error instanceof CompassError)) return 1;
+  if (!(error instanceof GuardrailError)) return 1;
   switch (error.code) {
     case 'VALIDATION_ERROR':
       return 2;

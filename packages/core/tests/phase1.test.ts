@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  CompassError,
   CorruptStateError,
   DependencyCycleError,
+  GuardrailError,
   LOCK_FILE_NAME,
   ProjectStore,
   RevisionConflictError,
@@ -47,7 +47,7 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(active.status).toBe('active');
     expect(active.revision).toBe(2);
     await expect(store.updateMilestoneStatus(m1.id, 'planned')).resolves.toMatchObject({ status: 'planned' });
-    await expect(store.updateMilestoneStatus(m1.id, 'completed')).rejects.toBeInstanceOf(CompassError);
+    await expect(store.updateMilestoneStatus(m1.id, 'completed')).rejects.toBeInstanceOf(GuardrailError);
 
     await expect(
       store.createMilestone({ title: 'Bad', outcome: 'Missing dep', dependencies: ['MIL-00000000'] }),
@@ -381,26 +381,18 @@ describe('Phase 1 Domain Core & Hardening', () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it('resolves AGENT_GUARDRAIL_ROOT before legacy BUILD_COMPASS_ROOT fallback', () => {
+  it('resolves AGENT_GUARDRAIL_ROOT before falling back to process.cwd()', () => {
     const prevCanonical = process.env.AGENT_GUARDRAIL_ROOT;
-    const prevLegacy = process.env.BUILD_COMPASS_ROOT;
     try {
       process.env.AGENT_GUARDRAIL_ROOT = '/tmp/canonical-root';
-      process.env.BUILD_COMPASS_ROOT = '/tmp/legacy-root';
       expect(resolveProjectRoot()).toBe('/tmp/canonical-root');
       expect(new ProjectStore().projectRoot).toBe(path.resolve('/tmp/canonical-root'));
 
       delete process.env.AGENT_GUARDRAIL_ROOT;
-      expect(resolveProjectRoot()).toBe('/tmp/legacy-root');
-      expect(new ProjectStore().projectRoot).toBe(path.resolve('/tmp/legacy-root'));
-
-      delete process.env.BUILD_COMPASS_ROOT;
       expect(resolveProjectRoot()).toBe(process.cwd());
     } finally {
       if (prevCanonical === undefined) delete process.env.AGENT_GUARDRAIL_ROOT;
       else process.env.AGENT_GUARDRAIL_ROOT = prevCanonical;
-      if (prevLegacy === undefined) delete process.env.BUILD_COMPASS_ROOT;
-      else process.env.BUILD_COMPASS_ROOT = prevLegacy;
     }
   });
 
