@@ -12,7 +12,7 @@ The TypeScript MCP adapter is in `packages/mcp-server/src/index.ts` using `@mode
 |---|---|---|
 | `get_project_compass` | optional `include_details` | approved goal, target user, MVP scope, non-goals, current milestone, active task, next action, pending proposal count and optional details |
 | `get_next_action` | optional `milestone_id` | one actionable unblocked next step and rationale |
-| `get_task_context` | `task_id` | task, milestone, acceptance criteria, allowed paths, dependencies, verification plan, recorded evidence and related decisions |
+| `get_task_context` | `task_id` | task, milestone, acceptance criteria, allowed paths, dependencies, verification plan, recorded evidence, `verification_summary` and related decisions |
 | `list_milestones` | optional `status` | ordered milestones |
 | `list_tasks` | optional `milestone`, `status`, `limit` | filtered task list |
 | `get_decisions` | optional `query`, `limit`, `include_superseded` | immutable decisions with supersession metadata |
@@ -38,8 +38,8 @@ The TypeScript MCP adapter is in `packages/mcp-server/src/index.ts` using `@mode
 | `propose_scope_change` | `title`, `reason`, optional `impact`, `proposed_delta`, `idempotency_key` | Always creates `pending_approval` |
 | `decide_scope_change` | `proposal_id`, `decision`, `user_confirmed`, optional `note`, `expected_revision` | Only sets `approved`/`rejected`/`deferred` when `user_confirmed=true` |
 | `record_decision` | `title`, `context`, `rationale`, optional `alternatives`, `consequences`, `author`, `supersedes_id`, `idempotency_key` | Append-only; supersedes rather than mutating historical decisions |
-| `record_verification` | `task_id`, `method`, `result`, `evidence`, optional `idempotency_key` | Never converts `failed` or `not_run` output into success |
-| `complete_task` | `task_id`, optional `expected_revision` | Requires all required criteria satisfied and valid verification evidence |
+| `record_verification` | `task_id`, `method`, `result`, `evidence`, optional `provenance` (`agent_reported` \| `host_observed` \| `human_confirmed`), `command`, `exit_code`, `output_excerpt`, `idempotency_key` | Distinguishes `agent_reported` vs `host_observed` (requires integer `exit_code` matching `passed`/`failed`) vs `human_confirmed`; never converts `failed` or `not_run` output into success |
+| `complete_task` | `task_id`, optional `expected_revision`, optional `require_trusted` | Requires all required criteria satisfied and valid verification evidence; when `require_trusted=true`, rejects `agent_reported_only`; returns `verification_summary` |
 | `create_session_handoff` | `summary`, `next_action`, optional `completed`, `blockers`, `files_changed`, `checks`, `idempotency_key` | Preserves all previous handoffs |
 
 ## Resources & Prompts

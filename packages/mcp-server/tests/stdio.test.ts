@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const REPO_ROOT = path.resolve(SERVER_DIR, '..', '..');
 const SERVER_ENTRY = path.join(SERVER_DIR, 'dist', 'index.js');
 
 interface JsonRpcResponse {
@@ -38,7 +39,7 @@ class StdioMcpHarness {
 
   constructor(projectRoot: string) {
     this.child = spawn(process.execPath, [SERVER_ENTRY], {
-      env: { ...process.env, BUILD_COMPASS_ROOT: projectRoot },
+      env: { ...process.env, AGENT_GUARDRAIL_ROOT: projectRoot },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.child.stdout.on('data', (chunk: Buffer) => {
@@ -289,19 +290,55 @@ describe('AgentGuardrail MCP stdio server', () => {
         criterion_id: criterionId,
         status: 'satisfied',
       });
-      await client.callTool('record_verification', {
+      const agentVerRes = await client.callTool('record_verification', {
         task_id: task.id,
         method: 'vitest',
         result: 'passed',
+        evidence: 'booking.test.ts: 4 passed (agent claim)',
+      });
+      expect(parseToolText<{ provenance: string }>(agentVerRes).provenance).toBe('agent_reported');
+
+      // require_trusted rejects agent_reported_only evidence
+      const rejectedTrusted = await client.callTool('complete_task', {
+        task_id: task.id,
+        require_trusted: true,
+      });
+      expect(parseToolText<{ code: string }>(rejectedTrusted).code).toBe('VERIFICATION_REQUIRED');
+
+      const hostVerRes = await client.callTool('record_verification', {
+        task_id: task.id,
+        method: 'vitest',
+        result: 'passed',
+        provenance: 'host_observed',
+        command: 'vitest run booking.test.ts',
+        exit_code: 0,
+        output_excerpt: '4 passed (4)',
         evidence: 'booking.test.ts: 4 passed',
       });
-      const completed = await client.callTool('complete_task', { task_id: task.id });
-      expect(parseToolText<{ status: string }>(completed).status).toBe('done');
+      expect(parseToolText<{ provenance: string; exit_code: number }>(hostVerRes)).toMatchObject({
+        provenance: 'host_observed',
+        exit_code: 0,
+      });
+
+      const completed = await client.callTool('complete_task', { task_id: task.id, require_trusted: true });
+      expect(parseToolText<{ status: string; verification_summary: { trust_level: string } }>(completed)).toMatchObject(
+        {
+          status: 'done',
+          verification_summary: { trust_level: 'host_observed' },
+        },
+      );
 
       const taskCtx = await client.callTool('get_task_context', { task_id: task.id });
       expect(
-        parseToolText<{ verifications: unknown[]; related_decisions: unknown[] }>(taskCtx).verifications,
-      ).toHaveLength(1);
+        parseToolText<{
+          verifications: unknown[];
+          verification_summary: { trust_level: string };
+          related_decisions: unknown[];
+        }>(taskCtx).verifications,
+      ).toHaveLength(2);
+      expect(
+        parseToolText<{ verification_summary: { trust_level: string } }>(taskCtx).verification_summary.trust_level,
+      ).toBe('host_observed');
       expect(parseToolText<{ related_decisions: unknown[] }>(taskCtx).related_decisions).toHaveLength(1);
 
       // Handoff create & retrieve by ID
@@ -339,6 +376,96 @@ describe('AgentGuardrail MCP stdio server', () => {
     } finally {
       const exitCode = await client.close();
       expect(exitCode).toBe(0);
+    }
+  });
+
+  it('respects AGENT_GUARDRAIL_MCP_NO_AUTOSTART and legacy BUILD_COMPASS_MCP_NO_AUTOSTART', async () => {
+    for (const envVar of ['AGENT_GUARDRAIL_MCP_NO_AUTOSTART', 'BUILD_COMPASS_MCP_NO_AUTOSTART']) {
+      const result = await new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
+        const child = spawn(process.execPath, [SERVER_ENTRY], {
+          env: { ...process.env, [envVar]: '1' },
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        let stderr = '';
+        child.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8');
+        });
+        child.once('error', reject);
+        child.once('close', (code) => resolve({ code, stderr }));
+      });
+      expect(result.code).toBe(0);
+      expect(result.stderr).not.toContain('AgentGuardrail MCP server started on stdio.');
+    }
+  });
+
+  it('boots real stdio MCP sessions matching all five platform adapter configurations', async () => {
+    const claudeCfg = JSON.parse(await readFile(path.join(REPO_ROOT, 'adapters/claude-code/.mcp.json'), 'utf8')) as {
+      mcpServers: { 'agent-guardrail': { command: string; args: string[]; env: Record<string, string> } };
+    };
+    const cursorCfg = JSON.parse(await readFile(path.join(REPO_ROOT, 'adapters/cursor/mcp.json'), 'utf8')) as {
+      mcpServers: { 'agent-guardrail': { command: string; args: string[]; env: Record<string, string> } };
+    };
+    const antigravityCfg = JSON.parse(
+      await readFile(path.join(REPO_ROOT, 'adapters/antigravity/mcp_config.json'), 'utf8'),
+    ) as {
+      mcpServers: { 'agent-guardrail': { command: string; args: string[]; env: Record<string, string> } };
+    };
+    const opencodeCfg = JSON.parse(await readFile(path.join(REPO_ROOT, 'adapters/opencode/opencode.json'), 'utf8')) as {
+      mcp: { servers: { 'agent-guardrail': { command: string[]; environment: Record<string, string> } } };
+    };
+    const codexToml = await readFile(path.join(REPO_ROOT, 'examples/platforms/codex-config.toml'), 'utf8');
+
+    expect(codexToml).toContain('AGENT_GUARDRAIL_ROOT');
+
+    const platformEnvs: Array<{ name: string; envKeys: string[] }> = [
+      { name: 'claude-code', envKeys: Object.keys(claudeCfg.mcpServers['agent-guardrail'].env) },
+      { name: 'cursor', envKeys: Object.keys(cursorCfg.mcpServers['agent-guardrail'].env) },
+      { name: 'antigravity', envKeys: Object.keys(antigravityCfg.mcpServers['agent-guardrail'].env) },
+      { name: 'opencode', envKeys: Object.keys(opencodeCfg.mcp.servers['agent-guardrail'].environment) },
+      { name: 'codex', envKeys: ['AGENT_GUARDRAIL_ROOT'] },
+    ];
+
+    // Seed project using the first platform session and verify cross-platform handoff across all 5 configs
+    for (const [index, platform] of platformEnvs.entries()) {
+      expect(platform.envKeys).toContain('AGENT_GUARDRAIL_ROOT');
+      const client = new StdioMcpHarness(root);
+      try {
+        const init = await client.request('initialize', {
+          protocolVersion: '2025-03-26',
+          capabilities: {},
+          clientInfo: { name: `${platform.name}-harness`, version: '1.0.0' },
+        });
+        expect(init.result?.serverInfo?.name).toBe('AgentGuardrail');
+        await client.notify('notifications/initialized');
+
+        if (index === 0) {
+          await client.callTool('initialize_project', { name: 'MultiHostFixture' });
+          await client.callTool('save_project_brief', {
+            outcome: 'Cross-host alignment verification',
+            target_user: 'Engineers',
+            problem: 'Host switching',
+          });
+          await client.callTool('approve_project_brief', { user_confirmed: true });
+          await client.callTool('save_project_scope', {
+            in_scope: ['Core CLI'],
+            non_goals: ['Cloud sync'],
+          });
+          await client.callTool('approve_project_scope', { user_confirmed: true });
+        }
+
+        const compass = await client.callTool('get_project_compass', {});
+        expect(parseToolText<{ project: { name: string } }>(compass).project.name).toBe('MultiHostFixture');
+
+        const drift = await client.callTool('record_alignment_check', {
+          request_summary: `Cloud sync from ${platform.name}`,
+          status: 'scope_change',
+          rationale: 'Cloud sync is explicitly out of MVP scope',
+        });
+        expect(parseToolText<{ proposal: { status: string } }>(drift).proposal.status).toBe('pending_approval');
+      } finally {
+        const exitCode = await client.close();
+        expect(exitCode).toBe(0);
+      }
     }
   });
 });

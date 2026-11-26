@@ -10,8 +10,10 @@ import {
   LOCK_FILE_NAME,
   ProjectStore,
   RevisionConflictError,
+  resolveProjectRoot,
   STATE_DIR,
   ValidationError,
+  VerificationRequiredError,
 } from '../src/index.js';
 
 describe('Phase 1 Domain Core & Hardening', () => {
@@ -375,5 +377,78 @@ describe('Phase 1 Domain Core & Hardening', () => {
         }),
       ),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('resolves AGENT_GUARDRAIL_ROOT before legacy BUILD_COMPASS_ROOT fallback', () => {
+    const prevCanonical = process.env.AGENT_GUARDRAIL_ROOT;
+    const prevLegacy = process.env.BUILD_COMPASS_ROOT;
+    try {
+      process.env.AGENT_GUARDRAIL_ROOT = '/tmp/canonical-root';
+      process.env.BUILD_COMPASS_ROOT = '/tmp/legacy-root';
+      expect(resolveProjectRoot()).toBe('/tmp/canonical-root');
+      expect(new ProjectStore().projectRoot).toBe(path.resolve('/tmp/canonical-root'));
+
+      delete process.env.AGENT_GUARDRAIL_ROOT;
+      expect(resolveProjectRoot()).toBe('/tmp/legacy-root');
+      expect(new ProjectStore().projectRoot).toBe(path.resolve('/tmp/legacy-root'));
+
+      delete process.env.BUILD_COMPASS_ROOT;
+      expect(resolveProjectRoot()).toBe(process.cwd());
+    } finally {
+      if (prevCanonical === undefined) delete process.env.AGENT_GUARDRAIL_ROOT;
+      else process.env.AGENT_GUARDRAIL_ROOT = prevCanonical;
+      if (prevLegacy === undefined) delete process.env.BUILD_COMPASS_ROOT;
+      else process.env.BUILD_COMPASS_ROOT = prevLegacy;
+    }
+  });
+
+  it('enforces verification provenance, exit code consistency, and requireTrusted gating', async () => {
+    const milestone = await store.createMilestone({ title: 'Verify M1', outcome: 'Verified delivery' });
+    const task = await store.createTask({
+      title: 'Verify provenance',
+      objective: 'Distinguish agent_reported vs host_observed vs human_confirmed',
+      milestone: milestone.id,
+      acceptanceCriteria: ['Checks pass'],
+      verificationPlan: ['vitest run'],
+    });
+
+    await store.updateTaskStatus(task.id, 'in_progress');
+    await store.updateTaskStatus(task.id, 'review');
+    await store.updateAcceptanceCriterion(task.id, task.acceptance_criteria[0]?.id ?? '', 'satisfied');
+
+    // host_observed requires integer exitCode and matching result
+    await expect(
+      store.recordVerification(task.id, 'vitest', 'passed', 'missing exit', { provenance: 'host_observed' }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      store.recordVerification(task.id, 'vitest', 'passed', 'bad exit', {
+        provenance: 'host_observed',
+        exitCode: 1,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    // Record agent_reported verification only -> rejected when requireTrusted is true
+    const agentVer = await store.recordVerification(task.id, 'vitest', 'passed', 'Agent claims 4 tests passed');
+    expect(agentVer.provenance).toBe('agent_reported');
+    await expect(store.completeTask(task.id, undefined, { requireTrusted: true })).rejects.toBeInstanceOf(
+      VerificationRequiredError,
+    );
+
+    const summaryBefore = await store.summarizeVerifications(task.id);
+    expect(summaryBefore.trust_level).toBe('agent_reported_only');
+
+    // Record host_observed execution proof -> passes requireTrusted
+    const hostVer = await store.recordVerification(task.id, 'vitest', 'passed', '4 passed (4)', {
+      provenance: 'host_observed',
+      command: 'pnpm test',
+      exitCode: 0,
+      outputExcerpt: 'Test Files 1 passed (1)',
+    });
+    expect(hostVer.provenance).toBe('host_observed');
+    expect(hostVer.exit_code).toBe(0);
+
+    const done = await store.completeTask(task.id, undefined, { requireTrusted: true });
+    expect(done.status).toBe('done');
+    expect((await store.summarizeVerifications(task.id)).trust_level).toBe('host_observed');
   });
 });

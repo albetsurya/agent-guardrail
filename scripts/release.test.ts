@@ -122,10 +122,13 @@ describe('Phase 4 & 5 Platform Adapters, Security & Pack Verification', () => {
     const packDir = await makeTempDir('agent-guardrail-pack-');
     for (const pkg of ['core', 'cli', 'mcp-server']) {
       const pkgDir = path.join(REPO_ROOT, 'packages', pkg);
-      const { stdout } = await execFileAsync('pnpm', ['pack', '--pack-destination', packDir], { cwd: pkgDir });
+      const { stdout } = await execFileAsync('pnpm', ['pack', '--pack-destination', packDir], {
+        cwd: pkgDir,
+        shell: process.platform === 'win32',
+      });
       const tgzName = stdout
         .trim()
-        .split('\n')
+        .split(/\r?\n/)
         .map((line) => line.trim())
         .find((line) => line.endsWith('.tgz'));
       expect(tgzName).toBeTruthy();
@@ -133,8 +136,10 @@ describe('Phase 4 & 5 Platform Adapters, Security & Pack Verification', () => {
       const tgzPath = path.isAbsolute(tgzName ?? '')
         ? (tgzName ?? '')
         : path.join(packDir, path.basename(tgzName ?? ''));
-      const listing = await execFileAsync('tar', ['-tzf', tgzPath]);
-      const entries = listing.stdout.trim().split('\n');
+      const listing = await execFileAsync('tar', ['-tzf', path.basename(tgzPath)], {
+        cwd: path.dirname(tgzPath),
+      });
+      const entries = listing.stdout.trim().split(/\r?\n/);
       expect(entries).toContain('package/dist/index.js');
       expect(entries).toContain('package/package.json');
       expect(entries.some((entry) => entry.includes('.tsbuildinfo'))).toBe(false);

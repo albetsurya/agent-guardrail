@@ -143,6 +143,9 @@ export const AlignmentCheckSchema = z
   })
   .strict();
 
+export const VerificationProvenanceSchema = z.enum(['agent_reported', 'host_observed', 'human_confirmed']);
+export type VerificationProvenance = z.infer<typeof VerificationProvenanceSchema>;
+
 export const VerificationSchema = z
   .object({
     schema_version: z.literal(1).default(1),
@@ -150,10 +153,28 @@ export const VerificationSchema = z
     task_id: z.string().min(1),
     method: z.string().trim().min(1),
     result: z.enum(['passed', 'failed', 'not_run', 'human_confirmed']),
+    provenance: VerificationProvenanceSchema.default('agent_reported'),
     evidence: z.string().trim().min(1),
+    command: z.string().trim().min(1).optional(),
+    exit_code: z.number().int().optional(),
+    output_excerpt: z.string().trim().min(1).max(4000).optional(),
     recorded_at: z.string().default(utcNow),
   })
   .strict();
+
+export type VerificationTrustLevel = 'host_observed' | 'human_confirmed' | 'agent_reported_only' | 'unverified';
+
+export interface VerificationSummary {
+  task_id: string;
+  trust_level: VerificationTrustLevel;
+  total_records: number;
+  passing_records: number;
+  host_observed_passes: number;
+  human_confirmed_records: number;
+  agent_reported_passes: number;
+  latest_recorded_at: string | null;
+  advisory: string;
+}
 
 export const HandoffSchema = z
   .object({

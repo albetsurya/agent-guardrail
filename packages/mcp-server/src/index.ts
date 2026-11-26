@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { CompassError, type Milestone, ProjectStore, type Task } from '@agent-guardrail/core';
+import { CompassError, type Milestone, ProjectStore, resolveProjectRoot, type Task } from '@agent-guardrail/core';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
@@ -8,6 +8,7 @@ const milestoneStatusSchema = z.enum(['planned', 'active', 'completed', 'cancell
 const taskStatusSchema = z.enum(['backlog', 'ready', 'in_progress', 'review', 'blocked', 'done', 'cancelled']);
 const criterionStatusSchema = z.enum(['pending', 'satisfied', 'not_satisfied']);
 const verificationResultSchema = z.enum(['passed', 'failed', 'not_run', 'human_confirmed']);
+const verificationProvenanceSchema = z.enum(['agent_reported', 'host_observed', 'human_confirmed']);
 const decisionSchema = z.enum(['approved', 'rejected', 'deferred']);
 const alignmentStatusSchema = z.enum(['aligned', 'needs_clarification', 'scope_change']);
 
@@ -15,7 +16,7 @@ const READ_ONLY_ANNOTATIONS = { readOnlyHint: true, idempotentHint: true, openWo
 const WRITE_ANNOTATIONS = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
 function store(): ProjectStore {
-  return new ProjectStore(process.env.BUILD_COMPASS_ROOT || process.cwd());
+  return new ProjectStore(resolveProjectRoot());
 }
 
 function ok(value: unknown) {
@@ -528,20 +529,30 @@ export function createServer(): McpServer {
   server.registerTool(
     'record_verification',
     {
-      description: 'Record the actual verification method, result and evidence. Never claim an unrun check passed.',
+      description:
+        'Record verification method, result, evidence, and provenance (agent_reported, host_observed with exit_code, or human_confirmed). Never claim an unrun check passed.',
       inputSchema: z.object({
         task_id: z.string().min(1),
         method: z.string().min(1),
         result: verificationResultSchema,
         evidence: z.string().min(1),
+        provenance: verificationProvenanceSchema.optional(),
+        command: z.string().min(1).optional(),
+        exit_code: z.number().int().optional(),
+        output_excerpt: z.string().min(1).max(4000).optional(),
         idempotency_key: z.string().min(1).max(128).optional(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ task_id, method, result, evidence, idempotency_key }) =>
+    async ({ task_id, method, result, evidence, provenance, command, exit_code, output_excerpt, idempotency_key }) =>
       run(() =>
         store().withIdempotency('record_verification', idempotency_key, () =>
-          store().recordVerification(task_id, method, result, evidence),
+          store().recordVerification(task_id, method, result, evidence, {
+            ...(provenance === undefined ? {} : { provenance }),
+            ...(command === undefined ? {} : { command }),
+            ...(exit_code === undefined ? {} : { exitCode: exit_code }),
+            ...(output_excerpt === undefined ? {} : { outputExcerpt: output_excerpt }),
+          }),
         ),
       ),
   );
@@ -550,14 +561,23 @@ export function createServer(): McpServer {
     'complete_task',
     {
       description:
-        'Mark a task done only when all required acceptance criteria and passing verification evidence exist.',
+        'Mark a task done only when all required acceptance criteria and verification evidence exist. Includes verification provenance summary.',
       inputSchema: z.object({
         task_id: z.string().min(1),
         expected_revision: z.number().int().positive().optional(),
+        require_trusted: z.boolean().optional(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ task_id, expected_revision }) => run(() => store().completeTask(task_id, expected_revision)),
+    async ({ task_id, expected_revision, require_trusted }) =>
+      run(async () => {
+        const s = store();
+        const completed = await s.completeTask(task_id, expected_revision, {
+          ...(require_trusted === undefined ? {} : { requireTrusted: require_trusted }),
+        });
+        const verificationSummary = await s.summarizeVerifications(task_id);
+        return { ...completed, verification_summary: verificationSummary };
+      }),
   );
 
   server.registerTool(
@@ -738,7 +758,8 @@ export function createServer(): McpServer {
   return server;
 }
 
-if (process.env.BUILD_COMPASS_MCP_NO_AUTOSTART !== '1') {
+const noAutostart = process.env.AGENT_GUARDRAIL_MCP_NO_AUTOSTART ?? process.env.BUILD_COMPASS_MCP_NO_AUTOSTART;
+if (noAutostart !== '1') {
   void serveStdio(createServer);
   console.error('AgentGuardrail MCP server started on stdio. Logs are sent to stderr.');
 }

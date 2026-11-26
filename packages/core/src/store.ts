@@ -12,6 +12,7 @@ import type {
   ScopeProposal,
   Task,
   Verification,
+  VerificationSummary,
 } from './models.js';
 import { AlignmentService, type RecordAlignmentCheckInput } from './services/alignment-service.js';
 import { DecisionService, type GetDecisionsOptions, type RecordDecisionInput } from './services/decision-service.js';
@@ -23,8 +24,8 @@ import {
 } from './services/planning-service.js';
 import { type BriefEditableFields, ProjectService } from './services/project-service.js';
 import { type CreateHandoffInput, SessionService } from './services/session-service.js';
-import { VerificationService } from './services/verification-service.js';
-import { StorageEngine, type StorageOptions } from './storage.js';
+import { type RecordVerificationOptions, VerificationService } from './services/verification-service.js';
+import { resolveProjectRoot, StorageEngine, type StorageOptions } from './storage.js';
 
 export class ProjectStore {
   readonly storage: StorageEngine;
@@ -35,7 +36,7 @@ export class ProjectStore {
   readonly verification: VerificationService;
   readonly sessions: SessionService;
 
-  constructor(projectRoot = process.env.BUILD_COMPASS_ROOT || process.cwd(), options?: StorageOptions) {
+  constructor(projectRoot = resolveProjectRoot(), options?: StorageOptions) {
     this.storage = new StorageEngine(projectRoot, options);
     this.projects = new ProjectService(this.storage);
     this.verification = new VerificationService(this.storage);
@@ -143,16 +144,21 @@ export class ProjectStore {
     method: string,
     result: Verification['result'],
     evidence: string,
+    options?: RecordVerificationOptions,
   ): Promise<Verification> {
-    return this.verification.recordVerification(taskId, method, result, evidence);
+    return this.verification.recordVerification(taskId, method, result, evidence, options);
   }
 
   listVerifications(taskId?: string): Promise<Verification[]> {
     return this.verification.listVerifications(taskId);
   }
 
-  completeTask(taskId: string, expectedRevision?: number): Promise<Task> {
-    return this.planning.completeTask(taskId, expectedRevision);
+  summarizeVerifications(taskId: string): Promise<VerificationSummary> {
+    return this.verification.summarizeVerifications(taskId);
+  }
+
+  completeTask(taskId: string, expectedRevision?: number, options?: { requireTrusted?: boolean }): Promise<Task> {
+    return this.planning.completeTask(taskId, expectedRevision, options);
   }
 
   getNextAction(milestoneFilter?: string): Promise<NextActionRecommendation | null> {
@@ -219,18 +225,21 @@ export class ProjectStore {
     task: Task;
     milestone: Milestone | null;
     verifications: Verification[];
+    verification_summary: VerificationSummary;
     related_decisions: DecisionView[];
   }> {
     const task = await this.getTask(taskId);
-    const [milestone, verifications, relatedDecisions] = await Promise.all([
+    const [milestone, verifications, verificationSummary, relatedDecisions] = await Promise.all([
       task.milestone.startsWith('MIL-') ? this.getMilestone(task.milestone).catch(() => null) : Promise.resolve(null),
       this.listVerifications(task.id),
+      this.summarizeVerifications(task.id),
       this.getDecisions({ includeSuperseded: false, limit: 10 }),
     ]);
     return {
       task,
       milestone,
       verifications,
+      verification_summary: verificationSummary,
       related_decisions: relatedDecisions,
     };
   }

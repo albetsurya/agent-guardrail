@@ -4,6 +4,7 @@ import {
   type Criterion,
   type Milestone,
   ProjectStore,
+  resolveProjectRoot,
   type Task,
   ValidationError,
   type Verification,
@@ -48,7 +49,7 @@ function parseIntegerOption(value: string, label: string): number {
 }
 
 export async function runCli(argv: string[], ctx: CliContext = {}): Promise<number> {
-  const root = ctx.projectRoot ?? (process.env.BUILD_COMPASS_ROOT || process.cwd());
+  const root = resolveProjectRoot(ctx.projectRoot);
   const out = ctx.stdout ?? process.stdout;
   const err = ctx.stderr ?? process.stderr;
   const store = () => new ProjectStore(root);
@@ -549,19 +550,41 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
     .requiredOption('--method <method>', 'Check, command, or human verification method')
     .requiredOption('--result <result>', 'passed|failed|not_run|human_confirmed')
     .requiredOption('--evidence <evidence>', 'Observed output or verification summary')
+    .option('--provenance <provenance>', 'agent_reported|host_observed|human_confirmed')
+    .option('--command <command>', 'Executed check command when applicable')
+    .option('--exit-code <n>', 'Process exit code (integer, e.g. 0)')
+    .option('--output <excerpt>', 'Recorded command output excerpt')
     .option('--json', 'Output JSON')
     .action(async (taskId: string, options) => {
       await handle(
-        () =>
-          store().recordVerification(
+        () => {
+          let exitCode: number | undefined;
+          if (options.exitCode !== undefined) {
+            const parsed = Number.parseInt(options.exitCode, 10);
+            if (!Number.isInteger(parsed)) {
+              throw new ValidationError('exit-code must be an integer.');
+            }
+            exitCode = parsed;
+          }
+          return store().recordVerification(
             taskId,
             options.method,
             options.result as Verification['result'],
             options.evidence,
-          ),
+            {
+              ...(options.provenance === undefined
+                ? {}
+                : { provenance: options.provenance as Verification['provenance'] }),
+              ...(options.command === undefined ? {} : { command: options.command }),
+              ...(exitCode === undefined ? {} : { exitCode }),
+              ...(options.output === undefined ? {} : { outputExcerpt: options.output }),
+            },
+          );
+        },
         {
           json: options.json,
-          format: (v) => `Recorded verification ${v.id} [${v.result}] for ${v.task_id}: ${v.evidence}`,
+          format: (v) =>
+            `Recorded verification ${v.id} [${v.result} | provenance=${v.provenance}${v.exit_code !== undefined ? ` | exit=${v.exit_code}` : ''}] for ${v.task_id}: ${v.evidence}`,
         },
       );
     });
@@ -569,15 +592,29 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
     .command('complete <taskId>')
     .description('Complete a task only after verification gates pass')
     .option('--revision <n>', 'Expected task revision')
+    .option('--require-trusted', 'Require host_observed or human_confirmed evidence (reject agent_reported_only)')
     .option('--json', 'Output JSON')
     .action(async (taskId: string, options) => {
       await handle(
-        () =>
-          store().completeTask(
+        async () => {
+          const s = store();
+          const completed = await s.completeTask(
             taskId,
             options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision'),
-          ),
-        { json: options.json, format: (t) => formatTaskDetail(t) },
+            { requireTrusted: Boolean(options.requireTrusted) },
+          );
+          const summary = await s.summarizeVerifications(taskId);
+          return { ...completed, verification_summary: summary };
+        },
+        {
+          json: options.json,
+          format: (result) => {
+            const base = formatTaskDetail(result);
+            return result.verification_summary.trust_level === 'agent_reported_only'
+              ? `${base}\n${result.verification_summary.advisory}`
+              : base;
+          },
+        },
       );
     });
 

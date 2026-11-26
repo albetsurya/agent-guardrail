@@ -34,8 +34,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint, skill sync, typecheck and test
-        run: pnpm check
+      - name: Lint formatting and static checks
+        run: pnpm lint
+
+      - name: Check skills parity
+        run: pnpm skills:check
+
+      - name: Typecheck TypeScript workspaces
+        run: pnpm typecheck
+
+      - name: Run unit, integration, and release tests
+        run: pnpm test
 
       - name: Build workspace
         run: pnpm build

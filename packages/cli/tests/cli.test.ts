@@ -225,20 +225,111 @@ describe('AgentGuardrail CLI', () => {
     expect((await execCli(root, ['repair', '--check'])).code).toBe(4);
   });
 
-  it('executes the compiled CLI entrypoint over node subprocess', async () => {
-    const result = await new Promise<{ code: number | null; stdout: string }>((resolve, reject) => {
-      const child = spawn(process.execPath, [CLI_ENTRY, 'init', '--name', 'Bin App', '--json'], {
-        env: { ...process.env, BUILD_COMPASS_ROOT: root },
-        stdio: ['ignore', 'pipe', 'pipe'],
+  it('executes the compiled CLI entrypoint over node subprocess with AGENT_GUARDRAIL_ROOT and provenance', async () => {
+    const runSubprocess = (args: string[], envOverrides: Record<string, string>) =>
+      new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+        const child = spawn(process.execPath, [CLI_ENTRY, ...args], {
+          env: { ...process.env, ...envOverrides },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (chunk: Buffer) => {
+          stdout += chunk.toString('utf8');
+        });
+        child.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8');
+        });
+        child.once('error', reject);
+        child.once('close', (code) => resolve({ code, stdout, stderr }));
       });
-      let stdout = '';
-      child.stdout.on('data', (chunk: Buffer) => {
-        stdout += chunk.toString('utf8');
-      });
-      child.once('error', reject);
-      child.once('close', (code) => resolve({ code, stdout }));
+
+    const res = await runSubprocess(['init', '--name', 'Bin App', '--json'], {
+      AGENT_GUARDRAIL_ROOT: root,
+      BUILD_COMPASS_ROOT: '/tmp/ignored-legacy-path',
     });
-    expect(result.code).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ name: 'Bin App' });
+    expect(res.code).toBe(0);
+    expect(JSON.parse(res.stdout)).toMatchObject({ name: 'Bin App' });
+
+    const legacyRoot = await mkdtemp(path.join(os.tmpdir(), 'agent-guardrail-legacy-'));
+    try {
+      const legacyRes = await runSubprocess(['init', '--name', 'Legacy App', '--json'], {
+        AGENT_GUARDRAIL_ROOT: '',
+        BUILD_COMPASS_ROOT: legacyRoot,
+      });
+      expect(legacyRes.code).toBe(0);
+      expect(JSON.parse(legacyRes.stdout)).toMatchObject({ name: 'Legacy App' });
+    } finally {
+      await rm(legacyRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('supports --provenance host_observed, --exit-code, and --require-trusted in CLI verify/complete', async () => {
+    await execCli(root, ['init', '--name', 'Verify App']);
+    const added = await execCli(root, [
+      'task',
+      'add',
+      '--title',
+      'Check provenance CLI',
+      '--objective',
+      'Verify CLI provenance options',
+      '--criteria',
+      'Host proof required',
+      '--verify',
+      'pnpm test',
+      '--json',
+    ]);
+    const task = JSON.parse(added.stdout) as { id: string; acceptance_criteria: Array<{ id: string }> };
+    await execCli(root, ['task', 'start', task.id]);
+    await execCli(root, ['task', 'review', task.id]);
+    await execCli(root, ['task', 'criterion', task.id, task.acceptance_criteria[0]?.id ?? '', '--status', 'satisfied']);
+
+    const verifyAgent = await execCli(root, [
+      'task',
+      'verify',
+      task.id,
+      '--method',
+      'pnpm test',
+      '--result',
+      'passed',
+      '--evidence',
+      'Agent claim',
+      '--json',
+    ]);
+    expect(verifyAgent.code).toBe(0);
+    expect(JSON.parse(verifyAgent.stdout)).toMatchObject({ provenance: 'agent_reported' });
+
+    const blockedTrusted = await execCli(root, ['task', 'complete', task.id, '--require-trusted']);
+    expect(blockedTrusted.code).toBe(1);
+    expect(blockedTrusted.stderr).toContain('Trusted verification required');
+
+    const verifyHost = await execCli(root, [
+      'task',
+      'verify',
+      task.id,
+      '--method',
+      'pnpm test',
+      '--result',
+      'passed',
+      '--provenance',
+      'host_observed',
+      '--command',
+      'pnpm test',
+      '--exit-code',
+      '0',
+      '--output',
+      '20 passed',
+      '--evidence',
+      'Executed locally',
+    ]);
+    expect(verifyHost.code).toBe(0);
+    expect(verifyHost.stdout).toContain('provenance=host_observed | exit=0');
+
+    const completedTrusted = await execCli(root, ['task', 'complete', task.id, '--require-trusted', '--json']);
+    expect(completedTrusted.code).toBe(0);
+    expect(JSON.parse(completedTrusted.stdout)).toMatchObject({
+      status: 'done',
+      verification_summary: { trust_level: 'host_observed' },
+    });
   });
 });

@@ -215,7 +215,7 @@ export class PlanningService {
   async updateTaskStatus(
     taskId: string,
     status: Task['status'],
-    options: { reason?: string; expectedRevision?: number } = {},
+    options: { reason?: string; expectedRevision?: number; requireTrusted?: boolean } = {},
   ): Promise<Task> {
     return this.storage.withWriteLock(async () => {
       const task = await this.getTask(taskId);
@@ -257,7 +257,9 @@ export class PlanningService {
       }
 
       if (status === 'done') {
-        await this.verificationService.assertTaskVerifiable(task);
+        await this.verificationService.assertTaskVerifiable(task, {
+          ...(options.requireTrusted === undefined ? {} : { requireTrusted: options.requireTrusted }),
+        });
       }
 
       const updated = TaskSchema.parse({
@@ -272,8 +274,15 @@ export class PlanningService {
     });
   }
 
-  async completeTask(taskId: string, expectedRevision?: number): Promise<Task> {
-    return this.updateTaskStatus(taskId, 'done', expectedRevision === undefined ? {} : { expectedRevision });
+  async completeTask(
+    taskId: string,
+    expectedRevision?: number,
+    options: { requireTrusted?: boolean } = {},
+  ): Promise<Task> {
+    return this.updateTaskStatus(taskId, 'done', {
+      ...(expectedRevision === undefined ? {} : { expectedRevision }),
+      ...(options.requireTrusted === undefined ? {} : { requireTrusted: options.requireTrusted }),
+    });
   }
 
   async getNextAction(milestoneFilter?: string): Promise<NextActionRecommendation | null> {

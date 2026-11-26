@@ -28,7 +28,7 @@ AI coding assistants write code rapidly, but conversational *vibe coding* introd
 
 **AgentGuardrail** solves this by placing a deterministic, local-first guardrail layer between you and your coding agents. It exposes **26 MCP tools**, **4 resources**, **3 workflow prompts**, a **terminal CLI (`agent-guard`)**, and **portable Agent Skills** backed by human-readable JSON state inside `.agentguardrail/`.
 
-> AgentGuardrail is not an autonomous coding agent, a bloated project manager, or a heavy enterprise pipeline. It is the lightweight guardrail keeping human builders and AI coding assistants aligned.
+> AgentGuardrail is a **project workflow guardrail**, not an autonomous coding agent or a universal execution security sandbox. MCP governs structured project state and verification evidence; preventing arbitrary host file writes or shell commands outside AgentGuardrail requires each coding host's native hooks and permissions.
 
 ---
 
@@ -39,7 +39,7 @@ AI coding assistants write code rapidly, but conversational *vibe coding* introd
 | **1. Project Compass** | Captures product outcome, target users, constraints, and approved non-goals. | Rejects silent brief mutations until explicitly approved by a human. |
 | **2. Scope Guard** | Evaluates new feature requests against the agreed MVP boundary. | Blocks direct scope expansion; forces a qualitative impact proposal (`SCOPE-*`) requiring explicit approval. |
 | **3. Next Action Engine** | Calculates the highest-priority ready task inside the active milestone. | Respects task dependencies (with cycle detection) and prevents multi-task sprawl. |
-| **4. Verification Gate** | Enforces acceptance criteria and real verification runs before completion. | Completion tools reject transitions (`VERIFICATION_REQUIRED`) unless passing command logs or human sign-off are linked. |
+| **4. Verification Gate** | Enforces acceptance criteria and distinguishes verification provenance (`host_observed` with exit code, `human_confirmed`, or `agent_reported`). | Completion tools reject missing proof (`VERIFICATION_REQUIRED`), validate exit codes, and support `--require-trusted` / `require_trusted`. |
 | **5. Context Handoff** | Serializes decisions, modified files, blockers, and next actions. | Allows Claude Code, Codex, Cursor, Antigravity, and OpenCode to resume seamlessly with zero transcript dependency. |
 
 ---

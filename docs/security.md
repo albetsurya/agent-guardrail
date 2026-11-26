@@ -1,5 +1,18 @@
 # Security and Privacy Requirements
 
+## Positioning & Scope Boundary
+**AgentGuardrail is a project workflow guardrail, not a universal execution security sandbox.**
+
+- MCP tools govern structured project workflow state (brief, scope proposals, tasks, verification evidence, decisions, and handoffs).
+- MCP does not intercept arbitrary file edits, git writes, or terminal shell commands executed directly by a coding host outside AgentGuardrail.
+- Hard runtime enforcement requires host-native hooks, approval permissions, or OS-level container/sandbox isolation.
+
+## Verification Provenance
+AgentGuardrail explicitly separates verification claims from locally observed execution proof:
+- `agent_reported`: an attestation submitted by a calling AI agent without independent host observation.
+- `host_observed`: local execution proof captured with an explicit `exit_code` (and optional `command` / `output_excerpt`).
+- `human_confirmed`: explicit verification sign-off approved by a human user.
+
 ## Defaults
 - Local-only execution by default. No telemetry, analytics, background monitoring or network requests.
 - No credentials, tokens or secrets in `.agentguardrail/`.

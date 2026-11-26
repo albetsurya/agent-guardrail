@@ -65,6 +65,15 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export function resolveProjectRoot(explicitRoot?: string): string {
+  if (explicitRoot) return explicitRoot;
+  const canonical = process.env.AGENT_GUARDRAIL_ROOT?.trim();
+  if (canonical) return canonical;
+  const legacy = process.env.BUILD_COMPASS_ROOT?.trim();
+  if (legacy) return legacy;
+  return process.cwd();
+}
+
 export class StorageEngine {
   readonly projectRoot: string;
   readonly stateRoot: string;
@@ -72,10 +81,7 @@ export class StorageEngine {
   private readonly lockStaleMs: number;
   private readonly lockRetryIntervalMs: number;
 
-  constructor(
-    projectRoot = process.env.AGENT_GUARDRAIL_ROOT || process.env.BUILD_COMPASS_ROOT || process.cwd(),
-    options: StorageOptions = {},
-  ) {
+  constructor(projectRoot = resolveProjectRoot(), options: StorageOptions = {}) {
     this.projectRoot = path.resolve(projectRoot);
     const selectedStateDir =
       options.stateDir ??
@@ -276,7 +282,11 @@ export class StorageEngine {
       const backupDir = path.join(this.stateRoot, BACKUP_DIR_NAME);
       await this.ensureSafeDirectory(backupDir);
 
-      const relToState = path.relative(this.stateRoot, targetPath).replaceAll(path.sep, '__').replaceAll('..', '_');
+      const relToState = path
+        .relative(this.stateRoot, targetPath)
+        .replaceAll(path.sep, '__')
+        .replaceAll(':', '_')
+        .replaceAll('..', '_');
       const digest = createHash('sha256').update(raw).digest('hex').slice(0, 12);
       const existing = (await readdir(backupDir)).filter(
         (name) => name.startsWith(`${relToState}.`) && name.endsWith(`.${digest}.bak`),
@@ -303,8 +313,8 @@ export class StorageEngine {
         const relFile = this.relativePath(targetPath);
         const backupPath = await this.backupCorruptFile(targetPath, raw);
         const recoveryHint = backupPath
-          ? `Backup saved at ${backupPath}. Run 'compass doctor' to inspect.`
-          : "Run 'compass doctor' to inspect.";
+          ? `Backup saved at ${backupPath}. Run 'agent-guard doctor' to inspect.`
+          : "Run 'agent-guard doctor' to inspect.";
         throw new CorruptStateError(`Project state is invalid: ${relFile}. ${recoveryHint}`, relFile, backupPath);
       }
       throw error;
@@ -395,7 +405,8 @@ export class StorageEngine {
           break;
         } catch (error) {
           const err = error as NodeJS.ErrnoException;
-          if (err.code !== 'EEXIST') throw error;
+          const isContention = err.code === 'EEXIST' || err.code === 'EPERM' || err.code === 'EBUSY';
+          if (!isContention) throw error;
 
           const lockInfo = await lstat(lockPath).catch(() => null);
           if (lockInfo?.isSymbolicLink()) {
