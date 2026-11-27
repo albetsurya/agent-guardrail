@@ -1,5 +1,6 @@
 import {
   type AlignmentCheck,
+  type AuditReport,
   type Brief,
   type DecisionView,
   type DoctorReport,
@@ -8,6 +9,7 @@ import {
   type Milestone,
   type NextActionRecommendation,
   type Project,
+  type ProjectInventory,
   type Scope,
   type ScopeProposal,
   type Task,
@@ -238,4 +240,33 @@ export function formatMarkdownExport(data: {
       : ['- (none)']),
   ];
   return `${lines.join('\n')}\n`;
+}
+
+export function formatInventory(inventory: ProjectInventory): string {
+  const lines = [
+    `Project Root: ${inventory.project_root}`,
+    `Guardrail Initialized: ${inventory.guardrail_initialized ? 'yes' : 'no'}`,
+    `Detected Stacks: ${inventory.detected_stacks.length > 0 ? inventory.detected_stacks.join(', ') : '(none detected)'}`,
+    `Manifests: ${inventory.manifests.length > 0 ? inventory.manifests.join(', ') : '(none)'}`,
+    `Top-Level Directories: ${inventory.top_level_dirs.length > 0 ? inventory.top_level_dirs.join(', ') : '(none)'}`,
+    `Entry Points: ${inventory.entry_points.length > 0 ? inventory.entry_points.join(', ') : '(none)'}`,
+  ];
+  if (inventory.package_summary) {
+    if (inventory.package_summary.name) lines.push(`Package: ${inventory.package_summary.name}`);
+    if (inventory.package_summary.scripts.length > 0) {
+      lines.push(`Scripts: ${inventory.package_summary.scripts.join(', ')}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+export function formatAuditReport(report: AuditReport): string {
+  const header = `Anti-Slop Audit (${report.scanned_path}): ${report.findings_count} finding(s) across ${report.files_scanned} file(s)${report.truncated ? ' [truncated]' : ''}`;
+  if (report.findings.length === 0) {
+    return `${header}\nNo slop patterns detected.`;
+  }
+  const rows = report.findings.map(
+    (item) => `${item.id}. [${item.severity.toUpperCase()}] ${item.rule} ${item.file}:${item.line} — ${item.message}`,
+  );
+  return [header, ...rows].join('\n');
 }

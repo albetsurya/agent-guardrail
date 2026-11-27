@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agent-guardrail": {
+      "command": "npx",
+      "args": ["-y", "@agent-guardrail/mcp-server"],
+      "env": {
+        "AGENT_GUARDRAIL_ROOT": "."
+      }
+    }
+  }
+}

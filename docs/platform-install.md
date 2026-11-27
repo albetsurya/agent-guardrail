@@ -7,8 +7,33 @@ Set `AGENT_GUARDRAIL_ROOT` to your target project directory (or `"."` where supp
 ## Quick Setup via npm (`npx` / `pnpm dlx`)
 
 ```bash
+# One-command setup: auto-detect AI hosts, install skills, and safely merge MCP config
+npx @agent-guardrail/cli setup
+
+# Non-interactive setup for detected hosts + optional Anti-Slop skills + lifecycle hooks
+npx @agent-guardrail/cli setup --yes --with-antislop --with-hooks
+
+# Global user-home install or update
+npx @agent-guardrail/cli setup --global --with-antislop --update
+
 # Initialize project state interactively
 npx @agent-guardrail/cli init --interactive
+
+# Granular skill management & MCP snippet generation
+npx @agent-guardrail/cli skills install --target opencode
+npx @agent-guardrail/cli skills install --target claude-code --with-antislop
+npx @agent-guardrail/cli skills remove --target claude-code
+npx @agent-guardrail/cli mcp-config --target cursor
+```
+
+## Installing Canonical & Optional Skills (From Checkout)
+
+From a repository checkout, `scripts/skills.mjs` installs the 4 core workflow skills (`project-kickoff`, `scope-change-review`, `stay-on-track`, `verify-and-handoff`) by default. To include the optional Anti-Slop quality skills (`anti-slop-code`, `anti-slop-copywriting`) adapted under MIT from `miqdadbadjuber/anti-slop`:
+
+```bash
+node scripts/skills.mjs list
+node scripts/skills.mjs install --target opencode --dest /PATH/TO/TARGET/PROJECT --with-antislop
+node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJECT --skills project-kickoff,anti-slop-code
 ```
 
 MCP server command configuration across hosts:

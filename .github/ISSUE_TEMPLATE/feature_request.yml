@@ -1,0 +1,23 @@
+name: Feature Request
+description: Propose a new capability or improvement (evaluated against MVP scope)
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What problem does this solve for users?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the smallest practical design that fits AgentGuardrail's local-first workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: Scope & tradeoffs
+      description: Does this expand the MCP tool surface, add dependencies, or affect `.agentguardrail/` schema?

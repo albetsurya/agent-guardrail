@@ -1,6 +1,8 @@
 node_modules/
 **/dist/
 **/.tsbuildinfo
+packages/cli/hooks/
+packages/cli/skills/
 coverage/
 .DS_Store
 .env

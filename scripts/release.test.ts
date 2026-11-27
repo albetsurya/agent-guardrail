@@ -72,14 +72,85 @@ describe('Phase 4 & 5 Platform Adapters, Security & Pack Verification', () => {
     expect(await checkSkillSync(mockRepo)).toEqual([]);
   });
 
+  it('installs core skills by default, allows opt-in anti-slop skills, and warns on overlapping host folders', async () => {
+    const defaultTarget = await makeTempDir('agent-guardrail-core-only-');
+    await installSkills({ repoRoot: REPO_ROOT, target: 'claude-code', dest: defaultTarget });
+    const defaultInstalled = await readdir(path.join(defaultTarget, '.claude/skills'));
+    expect(defaultInstalled.sort()).toEqual([
+      'project-kickoff',
+      'scope-change-review',
+      'stay-on-track',
+      'verify-and-handoff',
+    ]);
+
+    const optInTarget = await makeTempDir('agent-guardrail-opt-in-');
+    await mkdir(path.join(optInTarget, '.claude/skills'), { recursive: true });
+    const actions = await installSkills({
+      repoRoot: REPO_ROOT,
+      target: 'opencode',
+      dest: optInTarget,
+      withAntislop: true,
+    });
+    expect(actions.some((line) => line.startsWith('warning: opencode also reads .claude/skills'))).toBe(true);
+    const optInInstalled = await readdir(path.join(optInTarget, '.opencode/skills'));
+    expect(optInInstalled.sort()).toEqual([
+      'anti-slop-code',
+      'anti-slop-copywriting',
+      'anti-slop-human',
+      'anti-slop-ui',
+      'project-kickoff',
+      'scope-change-review',
+      'stay-on-track',
+      'verify-and-handoff',
+    ]);
+
+    const customTarget = await makeTempDir('agent-guardrail-custom-skills-');
+    await mkdir(path.join(customTarget, '.cursor/skills/user-custom-skill'), { recursive: true });
+    await writeFile(path.join(customTarget, '.cursor/skills/user-custom-skill/SKILL.md'), '# user skill\n', 'utf8');
+    await installSkills({
+      repoRoot: REPO_ROOT,
+      target: 'cursor',
+      dest: customTarget,
+      skills: ['project-kickoff', 'anti-slop-code'],
+    });
+    const customInstalled = await readdir(path.join(customTarget, '.cursor/skills'));
+    expect(customInstalled.sort()).toEqual(['anti-slop-code', 'project-kickoff', 'user-custom-skill']);
+
+    await expect(
+      installSkills({
+        repoRoot: REPO_ROOT,
+        target: 'cursor',
+        dest: customTarget,
+        skills: ['../escape'],
+      }),
+    ).rejects.toThrow(/Invalid skill name/);
+
+    await expect(
+      installSkills({
+        repoRoot: REPO_ROOT,
+        target: 'cursor',
+        dest: customTarget,
+        skills: ['non-existent-skill'],
+      }),
+    ).rejects.toThrow(/Unknown skill/);
+  });
+
   it('validates JSON manifests across all five target platform adapters', async () => {
     const jsonFiles = [
+      '.agents/plugins/marketplace.json',
+      '.antigravity-plugin/plugin.json',
+      '.claude-plugin/marketplace.json',
+      '.cursor-plugin/marketplace.json',
+      'hooks.json',
+      'mcp_config.json',
       'adapters/claude-code/.claude-plugin/plugin.json',
       'adapters/claude-code/.mcp.json',
+      'adapters/claude-code/hooks/hooks.json',
       'adapters/codex/.codex-plugin/plugin.json',
       'adapters/cursor/plugin.json',
       'adapters/cursor/mcp.json',
       'adapters/antigravity/.antigravity-plugin/plugin.json',
+      'adapters/antigravity/hooks.json',
       'adapters/antigravity/mcp_config.json',
       'adapters/opencode/opencode.json',
     ];
@@ -142,10 +213,80 @@ describe('Phase 4 & 5 Platform Adapters, Security & Pack Verification', () => {
       const entries = listing.stdout.trim().split(/\r?\n/);
       expect(entries).toContain('package/dist/index.js');
       expect(entries).toContain('package/package.json');
+      if (pkg === 'cli') {
+        expect(entries).toContain('package/hooks/guardrail-hook.mjs');
+        expect(entries).toContain('package/skills-lib.mjs');
+        expect(entries).toContain('package/skills/project-kickoff/SKILL.md');
+        expect(entries).toContain('package/skills/anti-slop-code/SKILL.md');
+        expect(entries).toContain('package/skills/anti-slop-ui/SKILL.md');
+        expect(entries).toContain('package/skills/anti-slop-human/SKILL.md');
+      }
       expect(entries.some((entry) => entry.includes('.tsbuildinfo'))).toBe(false);
       expect(entries.some((entry) => entry.includes('/tests/'))).toBe(false);
       expect(entries.some((entry) => entry.includes('.agentguardrail'))).toBe(false);
       expect(entries.some((entry) => entry.includes('.env'))).toBe(false);
     }
+  });
+
+  it('enforces allowed_paths in advisory and strict modes in hooks/guardrail-hook.mjs', async () => {
+    const projectDir = await makeTempDir('agent-guardrail-hook-');
+    await mkdir(path.join(projectDir, '.agentguardrail/tasks'), { recursive: true });
+    await writeFile(path.join(projectDir, '.agentguardrail/project.json'), JSON.stringify({ name: 'HookApp' }), 'utf8');
+    await writeFile(
+      path.join(projectDir, '.agentguardrail/tasks/TASK-001.json'),
+      JSON.stringify({
+        id: 'TASK-001',
+        title: 'Edit core',
+        status: 'in_progress',
+        allowed_paths: ['src/'],
+      }),
+      'utf8',
+    );
+
+    const hookScript = path.join(REPO_ROOT, 'hooks/guardrail-hook.mjs');
+    const sessionRes = await execFileAsync(process.execPath, [hookScript, '--event', 'session'], {
+      cwd: projectDir,
+      env: { ...process.env, AGENT_GUARDRAIL_ROOT: projectDir },
+    });
+    expect(sessionRes.stdout).toContain('HookApp');
+    expect(sessionRes.stdout).toContain('TASK-001');
+
+    const runPreWrite = (args: string[], payload: Record<string, unknown>) =>
+      new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+        const child = execFile(
+          process.execPath,
+          [hookScript, '--event', 'pre-write', ...args],
+          { cwd: projectDir, env: { ...process.env, AGENT_GUARDRAIL_ROOT: projectDir } },
+          (error, stdout, stderr) => {
+            if (error && typeof (error as { code?: unknown }).code !== 'number') {
+              reject(error);
+              return;
+            }
+            resolve({
+              code: error ? Number((error as { code?: number }).code ?? 1) : 0,
+              stdout,
+              stderr,
+            });
+          },
+        );
+        child.stdin?.end(JSON.stringify(payload));
+      });
+
+    const allowed = await runPreWrite(['--host', 'antigravity', '--strict'], { file_path: 'src/app.ts' });
+    expect(allowed.code).toBe(0);
+    expect(JSON.parse(allowed.stdout)).toEqual({ allow_tool: true });
+
+    const advisory = await runPreWrite(['--host', 'antigravity'], { file_path: 'docs/other.md' });
+    expect(advisory.code).toBe(0);
+    expect(advisory.stderr).toContain('Advisory');
+    expect(JSON.parse(advisory.stdout)).toEqual({ allow_tool: true });
+
+    const agDeny = await runPreWrite(['--host', 'antigravity', '--strict'], { file_path: 'docs/other.md' });
+    expect(agDeny.code).toBe(0);
+    expect(JSON.parse(agDeny.stdout)).toMatchObject({ allow_tool: false });
+
+    const claudeDeny = await runPreWrite(['--host', 'claude-code', '--strict'], { file_path: 'docs/other.md' });
+    expect(claudeDeny.code).toBe(2);
+    expect(claudeDeny.stderr).toContain('Blocked');
   });
 });

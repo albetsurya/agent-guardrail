@@ -15,7 +15,15 @@ const PUBLISHABLE_PACKAGES = [
   },
   {
     dir: 'packages/cli',
-    expectedFiles: ['package/dist/index.js', 'package/dist/commands.js'],
+    expectedFiles: [
+      'package/dist/index.js',
+      'package/dist/commands.js',
+      'package/dist/skills.js',
+      'package/hooks/guardrail-hook.mjs',
+      'package/skills-lib.mjs',
+      'package/skills/project-kickoff/SKILL.md',
+      'package/skills/anti-slop-code/SKILL.md',
+    ],
     expectedBins: ['agent-guard'],
   },
   {

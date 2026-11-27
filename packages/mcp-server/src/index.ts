@@ -20,6 +20,8 @@ const readTargetSchema = z.enum([
   'task_context',
   'decisions',
   'handoff',
+  'inventory',
+  'audit',
 ]);
 const milestoneStatusSchema = z.enum(['planned', 'active', 'completed', 'cancelled']);
 const taskStatusSchema = z.enum(['backlog', 'ready', 'in_progress', 'review', 'blocked', 'done', 'cancelled']);
@@ -83,8 +85,15 @@ function jsonResource(uri: URL, payload: unknown) {
   };
 }
 
+const SERVER_INSTRUCTIONS = [
+  'Use AgentGuardrail as the project compass before substantial edits.',
+  '1. Read state with guardrail_read (target="compass" or "next_action", or "inventory" before initializing an existing codebase).',
+  '2. Evaluate new feature requests with guardrail_scope_guard (action="check_alignment"); never self-approve scope changes (user_confirmed requires explicit human approval).',
+  '3. Record real verification evidence via guardrail_verify before calling complete_task, and save a concise handoff via guardrail_handoff before ending a session.',
+].join(' ');
+
 export function createServer(): McpServer {
-  const server = new McpServer({ name: 'AgentGuardrail', version: '0.1.0' });
+  const server = new McpServer({ name: 'AgentGuardrail', version: '0.1.0' }, { instructions: SERVER_INSTRUCTIONS });
 
   // --- 1. Read tool ---
 
@@ -92,7 +101,7 @@ export function createServer(): McpServer {
     'guardrail_read',
     {
       description:
-        'Read AgentGuardrail project state: compass (default), next_action, scope, milestones, tasks, task_context, decisions, or handoff.',
+        'Read AgentGuardrail project state: compass (default), next_action, scope, milestones, tasks, task_context, decisions, handoff, inventory, or static anti-slop audit.',
       inputSchema: z.object({
         target: readTargetSchema.optional(),
         task_id: z.string().min(1).optional(),
@@ -148,6 +157,13 @@ export function createServer(): McpServer {
           case 'handoff':
             if (session_id) return s.getHandoff(session_id);
             return (await s.latestHandoff()) ?? { message: 'No previous handoff exists.' };
+          case 'inventory':
+            return s.inventory();
+          case 'audit':
+            return s.audit({
+              ...(query === undefined ? {} : { targetPath: query }),
+              ...(limit === undefined ? {} : { maxFindings: limit }),
+            });
         }
       }),
   );
@@ -628,6 +644,31 @@ export function createServer(): McpServer {
               '1. Inspect actual test/check results. Never mark unrun checks as passed.',
               '2. Record verification via guardrail_verify (action="record_verification") and update criteria via guardrail_plan (action="update_criterion").',
               '3. Call guardrail_verify (action="complete_task"), then save a concise handoff via guardrail_handoff with exactly one next_action.',
+            ].join('\n'),
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    'anti-slop-review',
+    {
+      title: 'Anti-Slop Quality Filter',
+      description:
+        'Review comments, docs, and UI changes to strip generic AI slop while keeping real engineering details.',
+    },
+    () => ({
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: [
+              'Run an Anti-Slop quality pass on the current diff or deliverable:',
+              '1. Code comments: remove decorative separators, obvious narration, empty labels, and vague TODOs without changing executable code or stripping architectural/API/security docstrings.',
+              '2. Copy & docs: replace generic AI buzzwords with concrete facts; never invent numbers, benchmarks, or verification claims.',
+              '3. UI & accessibility (if applicable): verify visual intent, focus states, keyboard navigation, and readable contrast.',
             ].join('\n'),
           },
         },

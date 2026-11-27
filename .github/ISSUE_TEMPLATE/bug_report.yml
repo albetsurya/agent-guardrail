@@ -1,0 +1,26 @@
+name: Bug Report
+description: Report a bug in @agent-guardrail/core, CLI, MCP server, or skills
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Commands, MCP tool payloads, or CLI flags used.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node.js version (`node -v`), and AI host (if applicable)
+      placeholder: "Ubuntu 24.04, Node v22.14.0, OpenCode 2.2.5"
+    validations:
+      required: true

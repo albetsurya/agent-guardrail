@@ -137,6 +137,7 @@ describe('AgentGuardrail MCP stdio server', () => {
       });
       expect(init.result?.serverInfo).toEqual({ name: 'AgentGuardrail', version: '0.1.0' });
       expect(init.result?.capabilities).toMatchObject({ tools: {}, resources: {}, prompts: {} });
+      expect((init.result as { instructions?: string } | undefined)?.instructions).toContain('guardrail_read');
       client.notify('notifications/initialized');
 
       // List all 6 consolidated tools
@@ -154,7 +155,15 @@ describe('AgentGuardrail MCP stdio server', () => {
         expect(toolNames).toContain(expectedTool);
       }
 
-      // Uninitialized call returns PROJECT_NOT_INITIALIZED
+      // Uninitialized call returns PROJECT_NOT_INITIALIZED for compass, while inventory & audit work read-only
+      const preInventory = await client.callTool('guardrail_read', { target: 'inventory' });
+      expect(preInventory.result?.isError).not.toBe(true);
+      expect(parseToolText<{ guardrail_initialized: boolean }>(preInventory).guardrail_initialized).toBe(false);
+
+      const preAudit = await client.callTool('guardrail_read', { target: 'audit' });
+      expect(preAudit.result?.isError).not.toBe(true);
+      expect(parseToolText<{ findings_count: number }>(preAudit).findings_count).toBe(0);
+
       const uninit = await client.callTool('guardrail_read', { target: 'compass' });
       expect(uninit.result?.isError).toBe(true);
       expect(parseToolText<{ code: string }>(uninit).code).toBe('PROJECT_NOT_INITIALIZED');
@@ -393,7 +402,9 @@ describe('AgentGuardrail MCP stdio server', () => {
       // Verify Prompts
       const promptsList = await client.request('prompts/list');
       const promptNames = (promptsList.result?.prompts ?? []).map((p) => p.name);
-      expect(promptNames).toEqual(expect.arrayContaining(['project-kickoff', 'stay-on-track', 'verify-and-handoff']));
+      expect(promptNames).toEqual(
+        expect.arrayContaining(['project-kickoff', 'stay-on-track', 'verify-and-handoff', 'anti-slop-review']),
+      );
 
       const promptGet = await client.request('prompts/get', { name: 'stay-on-track' });
       expect(promptGet.result?.messages?.[0]?.content.text).toContain('guardrail_scope_guard');

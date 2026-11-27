@@ -1,0 +1,15 @@
+{
+  "name": "agent-guardrail",
+  "description": "Universal AI Coding Guardrails — keep AI-assisted builds aligned with scope, next actions, verification gates, and handoffs.",
+  "owner": {
+    "name": "albetsurya"
+  },
+  "plugins": [
+    {
+      "name": "agent-guardrail",
+      "source": "./adapters/claude-code",
+      "version": "0.1.0",
+      "description": "6-tool MCP workflow guardrail and portable Agent Skills for scope protection, verification gates, and cross-agent handoffs."
+    }
+  ]
+}

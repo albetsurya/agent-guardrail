@@ -4,6 +4,30 @@ All notable changes to AgentGuardrail will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Deterministic Anti-Slop Audit, Strict Hooks & `--with-hooks` Setup**:
+  - Added `AuditService` (`agent-guard audit`, `guardrail_read target="audit"`) to scan code comments and docs offline for decorative banners, comment emoji, redundant end markers, vague TODOs, AI buzzwords, and unfinished placeholder text.
+  - Upgraded `hooks/guardrail-hook.mjs` with `--host antigravity|claude-code` and `--strict` / `AGENT_GUARDRAIL_HOOK_STRICT=1` enforcement for active task `allowed_paths`, added `adapters/claude-code/hooks/`, and added `--with-hooks` / `--strict-hooks` to `agent-guard setup`.
+- **Read-Only Inventory, MCP Instructions, Lifecycle Hooks & Global Setup**:
+  - Added read-only `InventoryService` (`agent-guard inventory` and `guardrail_read target="inventory"`) to inspect manifests, stacks, directories, and entry points on brownfield repositories.
+  - Added MCP `instructions` on `initialize` and the `anti-slop-review` prompt to `packages/mcp-server`.
+  - Added `--global` (`-g`) and `--update` support to `agent-guard setup`, `skills install`, and `skills remove`.
+  - Added optional `anti-slop-ui` and `anti-slop-human` skills (MIT adapted from `miqdadbadjuber/anti-slop`), plugin SVG logo (`assets/logo.svg`), and non-blocking lifecycle hooks (`hooks.json` + `hooks/guardrail-hook.mjs`) for Antigravity.
+- **One-Command Setup, Safe MCP Merge & Root Antigravity Plugin**:
+  - Added `agent-guard setup` with host directory auto-detection, interactive prompts (or `--yes`), opt-in Anti-Slop selection, and non-destructive MCP config merging (`.mcp.json`, `.cursor/mcp.json`, `mcp_config.json`, `opencode.json`, `.codex/config.toml`) with automatic backup.
+  - Added `agent-guard skills remove` and updated skill installation to replace/remove only AgentGuardrail-managed skills while preserving unrelated third-party skills.
+  - Added root `.antigravity-plugin/plugin.json`, `mcp_config.json`, and `rules/agent-guardrail.md` so Antigravity can install directly from the repository URL.
+- **CLI Skill Installer & MCP Config Generator**:
+  - Bundled canonical skills inside `@agent-guardrail/cli` and added `agent-guard skills list`, `agent-guard skills install`, and `agent-guard mcp-config` for zero-clone setup.
+  - Added marketplace manifests at `.agents/plugins/marketplace.json`, `.claude-plugin/marketplace.json`, and `.cursor-plugin/marketplace.json`.
+- **Optional Anti-Slop Quality Skills (ADR-0007)**:
+  - Added opt-in `anti-slop-code` and `anti-slop-copywriting` canonical skills adapted under MIT license from `miqdadbadjuber/anti-slop` (see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)).
+  - Updated `scripts/skills.mjs` with `list`, `--with-antislop`, `--include-optional`, `--skills`, and cross-host skill directory overlap warnings while keeping default installs limited to the 4 core workflow skills.
+- **Open-Source Community Governance**:
+  - Added [CONTRIBUTING.md](./CONTRIBUTING.md), [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md), and GitHub issue/PR templates under `.github/`.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added

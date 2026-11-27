@@ -23,7 +23,8 @@ pnpm verify:release
 - In-process mutex serialization, cross-process `.write.lock` contention, and stale lock recovery (`phase1.test.ts`).
 - Interactive & scripted CLI workflow + exit codes `0/1/2/3/4` (`packages/cli/tests/cli.test.ts`).
 - End-to-end MCP stdio protocol flow across all 6 consolidated tools, 4 `guardrail://` resources, 3 prompts, and all 5 platform adapter configs (`packages/mcp-server/tests/stdio.test.ts`).
-- Canonical skill sync, dry-run/backup skill installation, adapter JSON validity, security grep checks, and `pnpm pack` tarball checks (`scripts/release.test.ts`, `scripts/verify-release-readiness.mjs`).
+- Canonical skill & hook script sync, selective core vs optional Anti-Slop skill installation, cross-host overlap warnings, dry-run/backup skill installation, advisory and strict lifecycle hook enforcement (`hooks/guardrail-hook.mjs`), adapter JSON validity, security grep checks, and `pnpm pack` tarball checks (`scripts/release.test.ts`, `scripts/verify-release-readiness.mjs`).
+- Deterministic Anti-Slop static audit (`AuditService`) and read-only `InventoryService` (`packages/core/tests/phase1.test.ts`, `packages/cli/tests/cli.test.ts`, `packages/mcp-server/tests/stdio.test.ts`).
 
 ## Release checklist
 - [x] Publishable npm package metadata (`@agent-guardrail/core`, `@agent-guardrail/cli`, `@agent-guardrail/mcp-server`) configured with `publishConfig.access = public`.

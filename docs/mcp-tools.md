@@ -14,7 +14,7 @@ To minimize LLM context-window overhead when installed alongside other MCP serve
 
 | Tool | Inputs | Actions / Output |
 |---|---|---|
-| `guardrail_read` | `target`: `compass` \| `next_action` \| `scope` \| `milestones` \| `tasks` \| `task_context` \| `decisions` \| `handoff` (default: `compass`), plus optional `task_id`, `milestone_id`, `status`, `query`, `session_id`, `limit`, `include_details`, `include_superseded` | Single read-only state inspector returning project overview, next unblocked task, MVP scope & pending proposals, milestones, tasks, task context with `verification_summary`, immutable decisions, or session handoffs. |
+| `guardrail_read` | `target`: `compass` \| `next_action` \| `scope` \| `milestones` \| `tasks` \| `task_context` \| `decisions` \| `handoff` \| `inventory` \| `audit` (default: `compass`), plus optional `task_id`, `milestone_id`, `status`, `query`, `session_id`, `limit`, `include_details`, `include_superseded` | Single read-only state inspector returning project overview, next unblocked task, MVP scope & pending proposals, milestones, tasks, task context with `verification_summary`, immutable decisions, session handoffs, read-only project inventory, or static anti-slop audit. |
 
 ### Write tools (`readOnlyHint: false`)
 
@@ -37,6 +37,8 @@ To minimize LLM context-window overhead when installed alongside other MCP serve
   - `project-kickoff`
   - `stay-on-track`
   - `verify-and-handoff`
+  - `anti-slop-review`
+- **Server Instructions**: Sent on `initialize` to guide hosts to read compass/next_action, run alignment checks before scope additions, record real verification proof, and save session handoffs.
 
 ## Error codes
 

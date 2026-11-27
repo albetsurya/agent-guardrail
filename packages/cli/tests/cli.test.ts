@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -17,7 +17,7 @@ function makeBufferStream(): { stream: PassThrough; read: () => string } {
   return { stream, read: () => chunks.join('') };
 }
 
-async function execCli(root: string, args: string[], interactiveInput?: string) {
+async function execCli(root: string, args: string[], interactiveInput?: string, extraCtx: { homeDir?: string } = {}) {
   const out = makeBufferStream();
   const err = makeBufferStream();
   const input = new PassThrough();
@@ -26,6 +26,7 @@ async function execCli(root: string, args: string[], interactiveInput?: string) 
   }
   const code = await runCli(['node', 'agent-guard', ...args], {
     projectRoot: root,
+    ...extraCtx,
     stdout: out.stream,
     stderr: err.stream,
     streams: interactiveInput !== undefined ? { input, output: out.stream } : undefined,
@@ -318,5 +319,183 @@ describe('AgentGuardrail CLI', () => {
       status: 'done',
       verification_summary: { trust_level: 'host_observed' },
     });
+  });
+
+  it('supports skills list/install and mcp-config generation from CLI', async () => {
+    const listed = await execCli(root, ['skills', 'list', '--json']);
+    expect(listed.code).toBe(0);
+    const skillItems = JSON.parse(listed.stdout) as Array<{ name: string; tier: string }>;
+    expect(skillItems).toEqual(
+      expect.arrayContaining([
+        { name: 'project-kickoff', tier: 'core' },
+        { name: 'anti-slop-code', tier: 'optional' },
+        { name: 'anti-slop-copywriting', tier: 'optional' },
+        { name: 'anti-slop-human', tier: 'optional' },
+        { name: 'anti-slop-ui', tier: 'optional' },
+      ]),
+    );
+
+    const dryInstall = await execCli(root, ['skills', 'install', '--target', 'claude-code', '--dry-run', '--json']);
+    expect(dryInstall.code).toBe(0);
+    expect(JSON.parse(dryInstall.stdout)).toMatchObject({
+      target: 'claude-code',
+      dryRun: true,
+      selectedSkills: ['project-kickoff', 'scope-change-review', 'stay-on-track', 'verify-and-handoff'],
+    });
+
+    const optInInstall = await execCli(root, ['skills', 'install', '--target', 'cursor', '--with-antislop', '--json']);
+    expect(optInInstall.code).toBe(0);
+    const cursorInstalled = await readdir(path.join(root, '.cursor/skills'));
+    expect(cursorInstalled.sort()).toEqual([
+      'anti-slop-code',
+      'anti-slop-copywriting',
+      'anti-slop-human',
+      'anti-slop-ui',
+      'project-kickoff',
+      'scope-change-review',
+      'stay-on-track',
+      'verify-and-handoff',
+    ]);
+
+    const invalidTarget = await execCli(root, ['skills', 'install', '--target', 'unknown-host']);
+    expect(invalidTarget.code).toBe(2);
+
+    const claudeCfg = await execCli(root, ['mcp-config', '--target', 'claude-code', '--json']);
+    expect(claudeCfg.code).toBe(0);
+    const parsedClaude = JSON.parse(claudeCfg.stdout) as { format: string; content: string };
+    expect(parsedClaude.format).toBe('json');
+    expect(JSON.parse(parsedClaude.content)).toMatchObject({
+      mcpServers: {
+        'agent-guardrail': {
+          command: 'npx',
+          args: ['-y', '@agent-guardrail/mcp-server'],
+          env: { AGENT_GUARDRAIL_ROOT: root },
+        },
+      },
+    });
+
+    const codexCfg = await execCli(root, ['mcp-config', '--target', 'codex']);
+    expect(codexCfg.code).toBe(0);
+    expect(codexCfg.stdout).toContain('[mcp_servers.agent_guardrail]');
+    expect(codexCfg.stdout).toContain(`AGENT_GUARDRAIL_ROOT = ${JSON.stringify(root)}`);
+  });
+
+  it('supports one-command setup (interactive + --yes), safe MCP merge, and non-destructive skills remove', async () => {
+    await mkdir(path.join(root, '.claude/skills/custom-third-party'), { recursive: true });
+    await writeFile(path.join(root, '.claude/skills/custom-third-party/SKILL.md'), '# keep me\n', 'utf8');
+    await writeFile(
+      path.join(root, '.mcp.json'),
+      JSON.stringify({ mcpServers: { existing: { command: 'node', args: ['other.js'] } } }, null, 2),
+      'utf8',
+    );
+
+    const setupInteractive = await execCli(root, ['setup'], '\ny\ny\n');
+    expect(setupInteractive.code).toBe(0);
+    expect(setupInteractive.stdout).toContain('Detected hosts: claude-code');
+
+    const installedClaude = await readdir(path.join(root, '.claude/skills'));
+    expect(installedClaude.sort()).toEqual([
+      'anti-slop-code',
+      'anti-slop-copywriting',
+      'anti-slop-human',
+      'anti-slop-ui',
+      'custom-third-party',
+      'project-kickoff',
+      'scope-change-review',
+      'stay-on-track',
+      'verify-and-handoff',
+    ]);
+
+    const mergedMcp = JSON.parse(await readFile(path.join(root, '.mcp.json'), 'utf8')) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(mergedMcp.mcpServers.existing).toEqual({ command: 'node', args: ['other.js'] });
+    expect(mergedMcp.mcpServers['agent-guardrail']).toMatchObject({
+      command: 'npx',
+      args: ['-y', '@agent-guardrail/mcp-server'],
+    });
+
+    const removed = await execCli(root, ['skills', 'remove', '--target', 'claude-code', '--json']);
+    expect(removed.code).toBe(0);
+    expect(await readdir(path.join(root, '.claude/skills'))).toEqual(['custom-third-party']);
+
+    // Non-interactive Codex setup + idempotent repeat
+    await mkdir(path.join(root, '.codex'), { recursive: true });
+    const codexFirst = await execCli(root, ['setup', '--yes', '--target', 'codex', '--json']);
+    expect(codexFirst.code).toBe(0);
+    expect(JSON.parse(codexFirst.stdout).mcpResults[0]).toMatchObject({ status: 'created' });
+
+    const codexSecond = await execCli(root, ['setup', '--yes', '--target', 'codex', '--json']);
+    expect(codexSecond.code).toBe(0);
+    expect(JSON.parse(codexSecond.stdout).mcpResults[0]).toMatchObject({ status: 'unchanged' });
+
+    // Refuse corrupt JSON MCP config without overwriting
+    await writeFile(path.join(root, '.mcp.json'), '{ invalid json', 'utf8');
+    const corrupt = await execCli(root, ['setup', '--yes', '--target', 'claude-code']);
+    expect(corrupt.code).toBe(4);
+    expect(await readFile(path.join(root, '.mcp.json'), 'utf8')).toBe('{ invalid json');
+    await rm(path.join(root, '.mcp.json'), { force: true });
+
+    // Read-only inventory & global setup scope into isolated home directory
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'demo', scripts: { lint: 'biome' } }));
+    const invRes = await execCli(root, ['inventory', '--json']);
+    expect(invRes.code).toBe(0);
+    expect(JSON.parse(invRes.stdout)).toMatchObject({
+      guardrail_initialized: false,
+      detected_stacks: ['nodejs'],
+      package_summary: { name: 'demo', scripts: ['lint'] },
+    });
+
+    const fakeHome = await mkdtemp(path.join(os.tmpdir(), 'ag-fake-home-'));
+    try {
+      const globalSetup = await execCli(
+        root,
+        ['setup', '--global', '--target', 'antigravity', '--with-antislop', '--update', '--json'],
+        undefined,
+        { homeDir: fakeHome },
+      );
+      expect(globalSetup.code).toBe(0);
+      expect(JSON.parse(globalSetup.stdout)).toMatchObject({ scope: 'global', writeMcp: false });
+      const globalSkills = await readdir(path.join(fakeHome, '.gemini/config/skills'));
+      expect(globalSkills).toContain('anti-slop-ui');
+      expect(globalSkills).toContain('project-kickoff');
+    } finally {
+      await rm(fakeHome, { recursive: true, force: true });
+    }
+
+    // Deterministic anti-slop CLI audit & --with-hooks setup
+    await writeFile(path.join(root, 'NOTES.md'), 'Unlock the power of testing.\n', 'utf8');
+    const cleanAudit = await execCli(root, ['audit', '--path', 'package.json', '--fail-on-findings']);
+    expect(cleanAudit.code).toBe(0);
+
+    const flaggedAudit = await execCli(root, ['audit', '--fail-on-findings', '--json']);
+    expect(flaggedAudit.code).toBe(1);
+    expect(JSON.parse(flaggedAudit.stdout)).toMatchObject({ findings_count: 1 });
+
+    await writeFile(path.join(root, '.claude/settings.json'), JSON.stringify({ theme: 'dark' }), 'utf8');
+    const hookSetup = await execCli(root, [
+      'setup',
+      '--yes',
+      '--target',
+      'antigravity,claude-code',
+      '--with-hooks',
+      '--strict-hooks',
+      '--json',
+    ]);
+    expect(hookSetup.code).toBe(0);
+    const hookSetupJson = JSON.parse(hookSetup.stdout) as { hookResults: Array<{ status: string }> };
+    expect(hookSetupJson.hookResults.map((r) => r.status)).toEqual(['created', 'merged']);
+
+    const claudeSettings = JSON.parse(await readFile(path.join(root, '.claude/settings.json'), 'utf8')) as {
+      theme: string;
+      hooks: { PreToolUse: unknown[] };
+    };
+    expect(claudeSettings.theme).toBe('dark');
+    expect(claudeSettings.hooks.PreToolUse.length).toBeGreaterThan(0);
+
+    const agHooks = JSON.parse(await readFile(path.join(root, '.agents/hooks.json'), 'utf8')) as {
+      'agent-guardrail': { PreToolUse: Array<{ hooks: Array<{ command: string }> }> };
+    };
+    expect(agHooks['agent-guardrail'].PreToolUse[0]?.hooks[0]?.command).toContain('--strict');
   });
 });

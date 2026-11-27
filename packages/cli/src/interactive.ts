@@ -15,7 +15,7 @@ function splitList(raw: string): string[] {
     .filter((item) => item.length > 0 && item.toLowerCase() !== 'defer');
 }
 
-function createLinePrompter(input: Readable, output: Writable) {
+export function createLinePrompter(input: Readable, output: Writable) {
   const rl = createInterface({ input, output, terminal: Boolean((input as { isTTY?: boolean }).isTTY) });
   const bufferedLines: string[] = [];
   const waiters: Array<(line: string) => void> = [];

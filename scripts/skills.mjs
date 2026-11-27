@@ -1,10 +1,23 @@
 #!/usr/bin/env node
-import { cp, lstat, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
+import { cp, lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  CORE_SKILLS,
+  classifySkills,
+  collectFiles,
+  INSTALL_TARGET_DIRS,
+  installSkillsDetailed,
+  listSkillDirs,
+  OPTIONAL_SKILLS,
+  TARGET_OVERLAP_DIRS,
+} from '../packages/cli/skills-lib.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CANONICAL_SKILLS_DIR = path.join(REPO_ROOT, 'skills');
+const CLI_BUNDLED_SKILLS_DIR = path.join(REPO_ROOT, 'packages/cli/skills');
+
+export { CORE_SKILLS, INSTALL_TARGET_DIRS, OPTIONAL_SKILLS, TARGET_OVERLAP_DIRS };
 
 export const ADAPTER_SKILL_TARGETS = [
   'adapters/claude-code/skills',
@@ -14,35 +27,10 @@ export const ADAPTER_SKILL_TARGETS = [
   'adapters/opencode/.opencode/skills',
 ];
 
-export const INSTALL_TARGET_DIRS = {
-  'claude-code': '.claude/skills',
-  codex: '.agents/skills',
-  cursor: '.cursor/skills',
-  antigravity: '.agent/skills',
-  opencode: '.opencode/skills',
-};
-
-async function collectFiles(dir, prefix = '') {
-  const entries = await readdir(dir, { withFileTypes: true }).catch((error) => {
-    if (error && error.code === 'ENOENT') return [];
-    throw error;
-  });
-  const files = new Map();
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-    const full = path.join(dir, entry.name);
-    if (entry.isSymbolicLink()) {
-      throw new Error(`Refusing symlink inside skill tree: ${full}`);
-    }
-    if (entry.isDirectory()) {
-      const nested = await collectFiles(full, rel);
-      for (const [k, v] of nested) files.set(k, v);
-    } else if (entry.isFile()) {
-      files.set(rel, await readFile(full));
-    }
-  }
-  return files;
-}
+export const ADAPTER_HOOK_SCRIPT_TARGETS = [
+  'adapters/antigravity/hooks/guardrail-hook.mjs',
+  'adapters/claude-code/hooks/guardrail-hook.mjs',
+];
 
 export async function checkSkillSync(repoRoot = REPO_ROOT) {
   const sourceDir = path.join(repoRoot, 'skills');
@@ -69,6 +57,19 @@ export async function checkSkillSync(repoRoot = REPO_ROOT) {
       }
     }
   }
+
+  const canonicalHookPath = path.join(repoRoot, 'hooks/guardrail-hook.mjs');
+  const canonicalHookBytes = await readFile(canonicalHookPath).catch(() => null);
+  if (canonicalHookBytes) {
+    for (const relHookTarget of ADAPTER_HOOK_SCRIPT_TARGETS) {
+      const targetHookBytes = await readFile(path.join(repoRoot, relHookTarget)).catch(() => null);
+      if (!targetHookBytes) {
+        diffs.push(`${relHookTarget}: missing`);
+      } else if (!targetHookBytes.equals(canonicalHookBytes)) {
+        diffs.push(`${relHookTarget}: content differs from hooks/guardrail-hook.mjs`);
+      }
+    }
+  }
   return diffs;
 }
 
@@ -89,69 +90,66 @@ export async function syncSkills({ repoRoot = REPO_ROOT, dryRun = false } = {}) 
       await cp(sourceDir, targetDir, { recursive: true });
     }
   }
+
+  const canonicalHookPath = path.join(repoRoot, 'hooks/guardrail-hook.mjs');
+  if (await lstat(canonicalHookPath).catch(() => null)) {
+    for (const relHookTarget of ADAPTER_HOOK_SCRIPT_TARGETS) {
+      const targetHookPath = path.join(repoRoot, relHookTarget);
+      actions.push(`sync ${relHookTarget}`);
+      if (!dryRun) {
+        await mkdir(path.dirname(targetHookPath), { recursive: true });
+        await cp(canonicalHookPath, targetHookPath);
+      }
+    }
+  }
   return actions;
 }
 
-export async function installSkills({ repoRoot = REPO_ROOT, target, dest, dryRun = false, backup = true } = {}) {
-  if (!target || !Object.hasOwn(INSTALL_TARGET_DIRS, target)) {
-    throw new Error(`Unknown target "${target ?? ''}". Choose one of: ${Object.keys(INSTALL_TARGET_DIRS).join(', ')}`);
+export async function bundleCliSkills({ repoRoot = REPO_ROOT, dryRun = false } = {}) {
+  const sourceDir = path.join(repoRoot, 'skills');
+  const destDir = path.join(repoRoot, 'packages/cli/skills');
+  const hookSource = path.join(repoRoot, 'hooks/guardrail-hook.mjs');
+  const hookDest = path.join(repoRoot, 'packages/cli/hooks/guardrail-hook.mjs');
+  const sourceFiles = await collectFiles(sourceDir);
+  if (sourceFiles.size === 0) {
+    throw new Error(`No canonical skills found in ${sourceDir}`);
   }
-  if (!dest) {
-    throw new Error('--dest <project-dir> is required.');
-  }
-
-  const resolvedDest = path.resolve(dest);
-  const canonicalDest = await realpath(resolvedDest);
-  const relSkillDir = INSTALL_TARGET_DIRS[target];
-  const installDir = path.join(resolvedDest, relSkillDir);
-  const relToDest = path.relative(resolvedDest, installDir);
-  if (relToDest.startsWith('..') || path.isAbsolute(relToDest)) {
-    throw new Error('Resolved skill destination escapes target project directory.');
-  }
-
-  const actions = [];
-  const existingInfo = await lstat(installDir).catch((error) => {
-    if (error && error.code === 'ENOENT') return null;
-    throw error;
-  });
-
-  if (existingInfo?.isSymbolicLink()) {
-    throw new Error(`Refusing symlinked skill destination: ${installDir}`);
-  }
-
-  if (existingInfo && backup) {
-    const stamp = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-');
-    const backupDir = path.join(resolvedDest, '.agentguardrail-skill-backups', `${target}-${stamp}`);
-    actions.push(`backup ${installDir} -> ${backupDir}`);
-    if (!dryRun) {
-      await mkdir(path.dirname(backupDir), { recursive: true });
-      await cp(installDir, backupDir, { recursive: true });
-    }
-  }
-
-  actions.push(`install ${CANONICAL_SKILLS_DIR} -> ${installDir}`);
   if (!dryRun) {
-    const parentReal = await realpath(resolvedDest);
-    if (parentReal !== canonicalDest) {
-      throw new Error('Destination root changed unexpectedly during install.');
+    await rm(destDir, { recursive: true, force: true });
+    await mkdir(destDir, { recursive: true });
+    await cp(sourceDir, destDir, { recursive: true });
+    if (await lstat(hookSource).catch(() => null)) {
+      await mkdir(path.dirname(hookDest), { recursive: true });
+      await cp(hookSource, hookDest);
     }
-    await rm(installDir, { recursive: true, force: true });
-    await mkdir(installDir, { recursive: true });
-    await cp(path.join(repoRoot, 'skills'), installDir, { recursive: true });
   }
+  return [`bundle ${sourceFiles.size} skill files -> ${destDir}`];
+}
 
-  return actions;
+export async function installSkills({ repoRoot = REPO_ROOT, ...options } = {}) {
+  const result = await installSkillsDetailed({
+    skillsDir: path.join(repoRoot, 'skills'),
+    ...options,
+  });
+  return result.actions;
 }
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
-  const flags = { dryRun: false, backup: true };
+  const flags = { dryRun: false, backup: true, includeOptional: false, withAntislop: false, skills: null };
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i];
     if (arg === '--dry-run') flags.dryRun = true;
     else if (arg === '--no-backup') flags.backup = false;
     else if (arg === '--backup') flags.backup = true;
-    else if (arg === '--target') flags.target = rest[++i];
+    else if (arg === '--include-optional') flags.includeOptional = true;
+    else if (arg === '--with-antislop') flags.withAntislop = true;
+    else if (arg === '--skills') {
+      flags.skills = (rest[++i] ?? '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+    } else if (arg === '--target') flags.target = rest[++i];
     else if (arg === '--dest') flags.dest = rest[++i];
   }
   return { command, flags };
@@ -177,19 +175,36 @@ async function main() {
     return;
   }
 
+  if (command === 'bundle-cli') {
+    const actions = await bundleCliSkills({ dryRun: flags.dryRun });
+    for (const action of actions) console.log(`${flags.dryRun ? '[dry-run] ' : ''}${action}`);
+    return;
+  }
+
+  if (command === 'list') {
+    const available = await listSkillDirs(CANONICAL_SKILLS_DIR);
+    for (const item of classifySkills(available)) {
+      console.log(`${item.name} (${item.tier})`);
+    }
+    return;
+  }
+
   if (command === 'install') {
     const actions = await installSkills({
       target: flags.target,
       dest: flags.dest,
       dryRun: flags.dryRun,
       backup: flags.backup,
+      includeOptional: flags.includeOptional,
+      withAntislop: flags.withAntislop,
+      skills: flags.skills,
     });
     for (const action of actions) console.log(`${flags.dryRun ? '[dry-run] ' : ''}${action}`);
     return;
   }
 
   console.error(
-    'Usage: node scripts/skills.mjs <check|sync|install> [--dry-run] [--target <host> --dest <dir>] [--no-backup]',
+    `Usage: node scripts/skills.mjs <check|sync|bundle-cli|list|install> [--dry-run] [--target <host> --dest <dir>] [--with-antislop|--include-optional|--skills <a,b>] [--no-backup] (cli bundle: ${CLI_BUNDLED_SKILLS_DIR})`,
   );
   process.exitCode = 2;
 }

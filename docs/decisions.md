@@ -35,3 +35,9 @@ The AI agent can draft a brief or scope-change proposal but cannot approve it. O
 **Status:** Accepted
 
 Before the `v0.1.0` public release, the MCP adapter surface was consolidated from 26 granular tools down to **6 cohesive action-grouped tools** (`guardrail_read`, `guardrail_project`, `guardrail_plan`, `guardrail_scope_guard`, `guardrail_verify`, `guardrail_handoff`) with `guardrail://` resource URIs. This drastically reduces LLM context-window token usage when AgentGuardrail runs alongside other MCP servers. Pre-release legacy naming (`CompassError`, `.buildcompass/`, `BUILD_COMPASS_*`, `build-compass-mcp`, `compass` bin) was removed to avoid pre-1.0 technical debt.
+
+## ADR-0007 — Optional Anti-Slop quality skills (opt-in)
+
+**Status:** Accepted
+
+Adopt optional quality-filter skills (`anti-slop-code` and `anti-slop-copywriting`, adapted under MIT license from `miqdadbadjuber/anti-slop`) as opt-in canonical Agent Skills without expanding the 6-tool MCP contract, `.agentguardrail/` schema, or Node.js-only runtime (no Python helper scripts). Default project skill installation installs only the 4 core workflow skills; users opt in via `--with-antislop`, `--include-optional`, or `--skills`.

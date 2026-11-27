@@ -15,11 +15,13 @@ import {
   exitCodeForDoctor,
   exitCodeForError,
   formatAlignmentResult,
+  formatAuditReport,
   formatBrief,
   formatCompass,
   formatDecisions,
   formatDoctor,
   formatHandoff,
+  formatInventory,
   formatMarkdownExport,
   formatMilestones,
   formatNextAction,
@@ -28,9 +30,21 @@ import {
   formatTaskDetail,
   formatTasks,
 } from './output.js';
+import {
+  buildMcpConfig,
+  formatSetupResult,
+  formatSkillInstallResult,
+  formatSkillList,
+  formatSkillRemoveResult,
+  installCliSkills,
+  listCliSkills,
+  removeCliSkills,
+  runProjectSetup,
+} from './skills.js';
 
 export interface CliContext {
   projectRoot?: string;
+  homeDir?: string;
   stdout?: Writable;
   stderr?: Writable;
   streams?: InteractiveStreams;
@@ -162,6 +176,41 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
         json: options.json,
         format: (compass) => formatCompass(compass, Boolean(options.verbose)),
       });
+    });
+
+  program
+    .command('inventory')
+    .description('Scan project manifests, stacks, directories, and entry points (read-only)')
+    .option('--json', 'Output JSON')
+    .action(async (options) => {
+      await handle(() => store().inventory(), {
+        json: options.json,
+        format: formatInventory,
+      });
+    });
+
+  program
+    .command('audit')
+    .description('Run deterministic offline Anti-Slop static scan on code comments and copy')
+    .option('--path <dir>', 'Relative subdirectory or file to scan')
+    .option('--include-tests', 'Include test directories and test files')
+    .option('--max-files <n>', 'Maximum number of files to scan')
+    .option('--fail-on-findings', 'Exit with code 1 if any findings are detected')
+    .option('--json', 'Output JSON')
+    .action(async (options) => {
+      await handle(
+        () =>
+          store().audit({
+            ...(options.path === undefined ? {} : { targetPath: String(options.path) }),
+            includeTests: Boolean(options.includeTests),
+            ...(options.maxFiles === undefined ? {} : { maxFiles: parseIntegerOption(options.maxFiles, 'max-files') }),
+          }),
+        {
+          json: options.json,
+          format: formatAuditReport,
+          getExitCode: (report) => (options.failOnFindings && report.findings_count > 0 ? 1 : 0),
+        },
+      );
     });
 
   const brief = program.command('brief').description('Inspect, draft, validate, and approve project brief');
@@ -781,6 +830,158 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
         {
           json: asJson,
           format: formatMarkdownExport,
+        },
+      );
+    });
+
+  const skillsCmd = program.command('skills').description('List and install bundled AgentGuardrail Agent Skills');
+  skillsCmd
+    .command('list')
+    .description('List available core and optional Agent Skills')
+    .option('--json', 'Output JSON')
+    .action(async (options) => {
+      await handle(() => listCliSkills(), {
+        json: options.json,
+        format: formatSkillList,
+      });
+    });
+
+  skillsCmd
+    .command('install')
+    .description('Install AgentGuardrail skills into a target project or user home directory')
+    .requiredOption('--target <host>', 'Target AI host: claude-code, codex, cursor, antigravity, or opencode')
+    .option('--dest <dir>', 'Target project directory (defaults to resolved project root)')
+    .option('-g, --global', 'Install into the host user-home skill directory instead of this project')
+    .option('--update', 'Update installed AgentGuardrail skills in place (backs up existing copies)')
+    .option('--with-antislop', 'Include optional Anti-Slop quality skills')
+    .option('--include-optional', 'Include all optional skills')
+    .option('--skills <names>', 'Comma-separated list of specific skills to install')
+    .option('--dry-run', 'Preview actions without writing files')
+    .option('--no-backup', 'Skip backing up an existing skill directory before overwriting')
+    .option('--json', 'Output JSON')
+    .action(async (options) => {
+      const requestedSkills =
+        options.skills === undefined
+          ? null
+          : String(options.skills)
+              .split(',')
+              .map((item) => item.trim())
+              .filter(Boolean);
+      await handle(
+        () =>
+          installCliSkills({
+            target: options.target,
+            dest: options.dest ? resolveProjectRoot(options.dest) : root,
+            global: Boolean(options.global),
+            ...(ctx.homeDir === undefined ? {} : { homeDir: ctx.homeDir }),
+            dryRun: Boolean(options.dryRun),
+            backup: options.backup !== false,
+            includeOptional: Boolean(options.includeOptional),
+            withAntislop: Boolean(options.withAntislop),
+            skills: requestedSkills,
+          }),
+        {
+          json: options.json,
+          format: formatSkillInstallResult,
+        },
+      );
+    });
+
+  skillsCmd
+    .command('remove')
+    .description('Remove AgentGuardrail-managed skills from a target project or user home directory')
+    .requiredOption('--target <host>', 'Target AI host: claude-code, codex, cursor, antigravity, or opencode')
+    .option('--dest <dir>', 'Target project directory (defaults to resolved project root)')
+    .option('-g, --global', 'Remove from the host user-home skill directory')
+    .option('--dry-run', 'Preview actions without removing files')
+    .option('--no-backup', 'Skip backing up removed skills before deleting')
+    .option('--json', 'Output JSON')
+    .action(async (options) => {
+      await handle(
+        () =>
+          removeCliSkills({
+            target: options.target,
+            dest: options.dest ? resolveProjectRoot(options.dest) : root,
+            global: Boolean(options.global),
+            ...(ctx.homeDir === undefined ? {} : { homeDir: ctx.homeDir }),
+            dryRun: Boolean(options.dryRun),
+            backup: options.backup !== false,
+          }),
+        {
+          json: options.json,
+          format: formatSkillRemoveResult,
+        },
+      );
+    });
+
+  program
+    .command('setup')
+    .description('Detect AI hosts, install or update skills, and safely merge MCP config in one command')
+    .option('--target <hosts>', 'Comma-separated AI hosts (defaults to auto-detected hosts)')
+    .option('-g, --global', 'Install skills globally into user home directories (skips project MCP writes)')
+    .option('--update', 'Update existing AgentGuardrail skills in place with backup')
+    .option('-y, --yes', 'Skip interactive prompts and use detected defaults')
+    .option('--with-antislop', 'Include optional Anti-Slop quality skills')
+    .option('--include-optional', 'Include all optional skills')
+    .option('--write-mcp', 'Write or merge host MCP configuration (default: true in project scope)')
+    .option('--no-write-mcp', 'Skip writing MCP configuration')
+    .option('--with-hooks', 'Install lifecycle hooks (Antigravity and Claude Code)')
+    .option('--strict-hooks', 'Configure installed hooks to block edits outside task allowed_paths')
+    .option('--local <serverPath>', 'Use node <serverPath> instead of npx @agent-guardrail/mcp-server')
+    .option('--dry-run', 'Preview setup actions without writing files')
+    .option('--no-backup', 'Skip backing up existing skills or MCP configs before modifying')
+    .option('--json', 'Output JSON')
+    .action(async (options, cmd) => {
+      const targets =
+        options.target === undefined
+          ? null
+          : String(options.target)
+              .split(',')
+              .map((item) => item.trim())
+              .filter(Boolean);
+      const writeMcpExplicit = cmd.getOptionValueSource('writeMcp') === 'cli';
+      await handle(
+        () =>
+          runProjectSetup({
+            projectRoot: root,
+            targets,
+            global: Boolean(options.global),
+            ...(ctx.homeDir === undefined ? {} : { homeDir: ctx.homeDir }),
+            yes: Boolean(options.yes),
+            ...(options.withAntislop === undefined ? {} : { withAntislop: Boolean(options.withAntislop) }),
+            ...(options.includeOptional === undefined ? {} : { includeOptional: Boolean(options.includeOptional) }),
+            ...(writeMcpExplicit ? { writeMcp: Boolean(options.writeMcp) } : {}),
+            withHooks: Boolean(options.withHooks),
+            strictHooks: Boolean(options.strictHooks),
+            ...(options.local === undefined ? {} : { localServerPath: options.local }),
+            dryRun: Boolean(options.dryRun),
+            backup: options.backup !== false,
+            ...(ctx.streams === undefined ? {} : { streams: ctx.streams }),
+          }),
+        {
+          json: options.json,
+          format: formatSetupResult,
+        },
+      );
+    });
+
+  program
+    .command('mcp-config')
+    .description('Print ready-to-use MCP configuration for a supported AI host')
+    .requiredOption('--target <host>', 'Target AI host: claude-code, codex, cursor, antigravity, or opencode')
+    .option('--local <serverPath>', 'Use node <serverPath> instead of npx @agent-guardrail/mcp-server')
+    .option('--json', 'Output JSON metadata alongside the generated configuration')
+    .action(async (options) => {
+      await handle(
+        async () =>
+          buildMcpConfig({
+            target: options.target,
+            projectRoot: root,
+            ...(options.local === undefined ? {} : { localServerPath: options.local }),
+          }),
+        {
+          json: options.json,
+          format: (res) => `# Target file: ${res.configPathHint}\n${res.content}`,
         },
       );
     });

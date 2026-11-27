@@ -1,0 +1,16 @@
+{
+  "name": "agent-guardrail",
+  "owner": {
+    "name": "albetsurya"
+  },
+  "metadata": {
+    "description": "Universal AI Coding Guardrails for Cursor — scope protection, next actions, verification gates, and handoffs."
+  },
+  "plugins": [
+    {
+      "name": "agent-guardrail",
+      "source": "./adapters/cursor",
+      "description": "6-tool MCP workflow guardrail and portable Agent Skills for scope protection, verification gates, and cross-agent handoffs."
+    }
+  ]
+}

@@ -7,6 +7,8 @@ agent-guard init [--name NAME] [--interactive] [--overwrite]
 agent-guard doctor [--verbose]
 agent-guard repair [--check] [--verbose]
 agent-guard status [--verbose]
+agent-guard inventory
+agent-guard audit [--path DIR] [--include-tests] [--max-files N] [--fail-on-findings]
 agent-guard brief show
 agent-guard brief set [--outcome ...] [--target-user ...] [--problem ...] [--solution ...] [--journey ...] [--success ...] [--constraint ...] [--assumption ...] [--question ...] [--revision N]
 agent-guard brief approve [--confirm] [--revision N]
@@ -35,6 +37,11 @@ agent-guard handoff latest
 agent-guard handoff list [--limit N]
 agent-guard handoff show SESSION_ID
 agent-guard export [--format markdown|json]
+agent-guard setup [--target HOSTS] [-g|--global] [--update] [-y|--yes] [--with-antislop] [--include-optional] [--write-mcp|--no-write-mcp] [--with-hooks] [--strict-hooks] [--local SERVER_PATH] [--dry-run] [--no-backup]
+agent-guard skills list
+agent-guard skills install --target claude-code|codex|cursor|antigravity|opencode [--dest DIR] [-g|--global] [--update] [--with-antislop] [--include-optional] [--skills A,B] [--dry-run] [--no-backup]
+agent-guard skills remove --target claude-code|codex|cursor|antigravity|opencode [--dest DIR] [-g|--global] [--dry-run] [--no-backup]
+agent-guard mcp-config --target claude-code|codex|cursor|antigravity|opencode [--local SERVER_PATH]
 ```
 
 ## CLI UX rules

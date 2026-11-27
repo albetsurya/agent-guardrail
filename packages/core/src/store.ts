@@ -15,7 +15,9 @@ import type {
   VerificationSummary,
 } from './models.js';
 import { AlignmentService, type RecordAlignmentCheckInput } from './services/alignment-service.js';
+import { type AuditOptions, type AuditReport, AuditService } from './services/audit-service.js';
 import { DecisionService, type GetDecisionsOptions, type RecordDecisionInput } from './services/decision-service.js';
+import { InventoryService, type ProjectInventory } from './services/inventory-service.js';
 import {
   type CreateMilestoneInput,
   type CreateTaskInput,
@@ -35,6 +37,8 @@ export class ProjectStore {
   readonly decisions: DecisionService;
   readonly verification: VerificationService;
   readonly sessions: SessionService;
+  readonly inventoryService: InventoryService;
+  readonly auditService: AuditService;
 
   constructor(projectRoot = resolveProjectRoot(), options?: StorageOptions) {
     this.storage = new StorageEngine(projectRoot, options);
@@ -44,6 +48,8 @@ export class ProjectStore {
     this.alignment = new AlignmentService(this.storage);
     this.decisions = new DecisionService(this.storage);
     this.sessions = new SessionService(this.storage);
+    this.inventoryService = new InventoryService(this.storage);
+    this.auditService = new AuditService(this.storage);
   }
 
   get projectRoot(): string {
@@ -295,5 +301,13 @@ export class ProjectStore {
 
   doctor(): Promise<DoctorReport> {
     return this.projects.doctor();
+  }
+
+  inventory(): Promise<ProjectInventory> {
+    return this.inventoryService.scan();
+  }
+
+  audit(options?: AuditOptions): Promise<AuditReport> {
+    return this.auditService.scan(options);
   }
 }

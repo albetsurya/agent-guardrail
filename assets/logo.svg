@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <title>AgentGuardrail</title>
+  <rect width="128" height="128" rx="28" fill="#0F172A"/>
+  <path d="M64 18L100 32V61C100 84.5 84.7 103.6 64 111C43.3 103.6 28 84.5 28 61V32L64 18Z" fill="#1E293B" stroke="#38BDF8" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="64" cy="62" r="21" stroke="#94A3B8" stroke-width="3.5"/>
+  <path d="M64 41L71 62L64 83L57 62L64 41Z" fill="#38BDF8"/>
+  <path d="M64 62L57 62L64 83L71 62H64Z" fill="#E2E8F0"/>
+  <circle cx="64" cy="62" r="3.5" fill="#0F172A"/>
+</svg>

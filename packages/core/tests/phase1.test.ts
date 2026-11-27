@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { lstat, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -444,5 +444,67 @@ describe('Phase 1 Domain Core & Hardening', () => {
     const done = await store.completeTask(task.id, undefined, { requireTrusted: true });
     expect(done.status).toBe('done');
     expect((await store.summarizeVerifications(task.id)).trust_level).toBe('host_observed');
+  });
+
+  it('scans project manifests, stacks, and entry points read-only via InventoryService', async () => {
+    await writeFile(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'sample-app', scripts: { test: 'vitest', build: 'tsc' } }),
+      'utf8',
+    );
+    await writeFile(path.join(root, 'tsconfig.json'), '{}', 'utf8');
+    await mkdir(path.join(root, 'src'), { recursive: true });
+    await writeFile(path.join(root, 'src/index.ts'), 'export const ok = true;\n', 'utf8');
+
+    const inventory = await store.inventory();
+    expect(inventory.guardrail_initialized).toBe(true);
+    expect(inventory.detected_stacks).toEqual(['nodejs', 'typescript']);
+    expect(inventory.manifests).toEqual(['package.json', 'tsconfig.json']);
+    expect(inventory.top_level_dirs).toContain('src');
+    expect(inventory.entry_points).toContain('src/index.ts');
+    expect(inventory.package_summary).toEqual({
+      name: 'sample-app',
+      scripts: ['build', 'test'],
+    });
+  });
+
+  it('detects decorative comments, AI buzzwords, and placeholder text deterministically via AuditService', async () => {
+    await mkdir(path.join(root, 'src'), { recursive: true });
+    await writeFile(
+      path.join(root, 'src/demo.ts'),
+      [
+        '// ===== AUTH SECTION =====',
+        '// ✅ Validate token',
+        'export function run() {',
+        '  // TODO: improve',
+        '  return 1;',
+        '} // end function',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      path.join(root, 'README.md'),
+      '# Demo\n\nUnlock the power of our next-level workflow. Lorem ipsum dolor sit amet.\n',
+      'utf8',
+    );
+
+    const report = await store.audit();
+    expect(report.files_scanned).toBe(2);
+    expect(report.findings.map((item) => item.rule)).toEqual([
+      'SLOP-COPY-01',
+      'SLOP-COPY-02',
+      'SLOP-CODE-01',
+      'SLOP-CODE-02',
+      'SLOP-CODE-04',
+      'SLOP-CODE-03',
+    ]);
+
+    const cleanSrcDir = path.join(root, 'clean');
+    await mkdir(cleanSrcDir, { recursive: true });
+    await writeFile(path.join(cleanSrcDir, 'ok.ts'), 'export const value = 42;\n', 'utf8');
+    const cleanReport = await store.audit({ targetPath: 'clean' });
+    expect(cleanReport.findings_count).toBe(0);
+
+    await expect(store.audit({ targetPath: '../escape' })).rejects.toThrow(/escapes project directory/);
   });
 });

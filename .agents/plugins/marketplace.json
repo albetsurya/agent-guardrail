@@ -1,0 +1,19 @@
+{
+  "name": "agent-guardrail",
+  "interface": {
+    "displayName": "AgentGuardrail"
+  },
+  "plugins": [
+    {
+      "name": "agent-guardrail",
+      "source": {
+        "source": "local",
+        "path": "./adapters/codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

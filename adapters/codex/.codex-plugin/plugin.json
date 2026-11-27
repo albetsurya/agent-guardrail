@@ -2,5 +2,11 @@
   "name": "agent-guardrail",
   "version": "0.1.0",
   "description": "Keep AI-assisted software projects aligned with a human-approved goal.",
-  "skills": "./skills/"
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "AgentGuardrail",
+    "shortDescription": "Keep AI-assisted software projects aligned with a human-approved goal.",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg"
+  }
 }

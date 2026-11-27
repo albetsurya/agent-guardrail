@@ -68,7 +68,10 @@ Blocking premature task completion until concrete test proof is recorded, then g
 Run directly in any repository without cloning or building manually:
 
 ```bash
-# Run interactive beginner-friendly discovery
+# Auto-detect AI hosts, install skills, and safely merge MCP config in one command
+npx @agent-guardrail/cli setup
+
+# Run interactive beginner-friendly project discovery
 npx @agent-guardrail/cli init --interactive
 
 # Or with pnpm dlx
@@ -118,11 +121,33 @@ AgentGuardrail ships a single shared MCP server (`@agent-guardrail/mcp-server`) 
 | **Google Antigravity** | `stdio` | `.antigravity-plugin/plugin.json`, `mcp_config.json`, `rules/agent-guardrail.md`, `skills/` | [antigravity.mcp_config.json](examples/platforms/antigravity.mcp_config.json) |
 | **OpenCode** | `stdio` | `opencode.json` (`mcp.servers`), `.opencode/skills/` | [opencode.json](examples/platforms/opencode.json) |
 
-To install canonical skills into a target repository with automatic backup and dry-run preview:
+To install canonical skills or configure MCP in a target project without cloning (core guardrail skills by default, or opt-in to the optional Anti-Slop quality skills `anti-slop-code`, `anti-slop-copywriting`, `anti-slop-ui`, and `anti-slop-human`):
 
 ```bash
-node scripts/skills.mjs install --target opencode --dest /PATH/TO/TARGET/PROJECT --dry-run
-node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJECT
+# One-command interactive setup (auto-detects hosts + merges MCP config safely)
+npx @agent-guardrail/cli setup
+
+# One-command setup with lifecycle hooks (strict allowed_paths enforcement) + Anti-Slop skills
+npx @agent-guardrail/cli setup --with-antislop --with-hooks --strict-hooks --yes
+
+# Global user-home install or update across projects
+npx @agent-guardrail/cli setup --global --with-antislop --update
+
+# Or granular zero-clone commands
+npx @agent-guardrail/cli inventory
+npx @agent-guardrail/cli audit --fail-on-findings
+npx @agent-guardrail/cli skills list
+npx @agent-guardrail/cli skills install --target opencode --dry-run
+npx @agent-guardrail/cli skills install --target claude-code --with-antislop
+npx @agent-guardrail/cli skills remove --target claude-code
+npx @agent-guardrail/cli mcp-config --target cursor
+
+# Or install via native plugin / skills ecosystems (once published/hosted)
+agy plugin install https://github.com/albetsurya/agent-guardrail
+npx skills add albetsurya/agent-guardrail
+
+# Or from a local repository checkout
+node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJECT --with-antislop
 ```
 
 ---
@@ -168,6 +193,7 @@ node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJ
 - [Platform Compatibility](docs/platform-compatibility.md) — Host capabilities and validation status
 - [Platform Install Guide](docs/platform-install.md) — Step-by-step setup per IDE/agent
 - [Security Model](docs/security.md) & [Security Policy](SECURITY.md) — Threat model, symlink jails, and responsible disclosure
+- [Contributing](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md), and [Third-Party Notices](THIRD_PARTY_NOTICES.md) — Contributor workflow and MIT attribution
 - [Changelog](CHANGELOG.md) — Release history
 
 ---
