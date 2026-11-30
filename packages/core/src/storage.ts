@@ -12,7 +12,6 @@ import {
   realpath,
   rename,
   rm,
-  stat,
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
@@ -39,6 +38,7 @@ const activeLockQueueKey = new AsyncLocalStorage<string>();
 
 export interface StorageOptions {
   lockTimeoutMs?: number;
+  /** @deprecated Lock files are never reclaimed automatically; retained for source compatibility. */
   lockStaleMs?: number;
   lockRetryIntervalMs?: number;
   stateDir?: string;
@@ -75,7 +75,6 @@ export class StorageEngine {
   readonly projectRoot: string;
   readonly stateRoot: string;
   private readonly lockTimeoutMs: number;
-  private readonly lockStaleMs: number;
   private readonly lockRetryIntervalMs: number;
 
   constructor(projectRoot = resolveProjectRoot(), options: StorageOptions = {}) {
@@ -83,7 +82,6 @@ export class StorageEngine {
     const selectedStateDir = options.stateDir ?? STATE_DIR;
     this.stateRoot = path.join(this.projectRoot, selectedStateDir);
     this.lockTimeoutMs = options.lockTimeoutMs ?? 3000;
-    this.lockStaleMs = options.lockStaleMs ?? 30000;
     this.lockRetryIntervalMs = options.lockRetryIntervalMs ?? 15;
 
     if (!this.stateRoot.startsWith(`${this.projectRoot}${path.sep}`)) {
@@ -413,12 +411,9 @@ export class StorageEngine {
             );
           }
 
-          const isStale = await this.tryClearStaleLock(lockPath);
-          if (isStale) continue;
-
           if (Date.now() >= deadline) {
             throw new GuardrailError(
-              'Timed out waiting for another AgentGuardrail write operation to finish.',
+              'Timed out waiting for another AgentGuardrail write operation to finish. Inspect the lock owner before manually removing .agentguardrail/.write.lock.',
               'LOCK_TIMEOUT',
             );
           }
@@ -446,28 +441,6 @@ export class StorageEngine {
     }
   }
 
-  private async tryClearStaleLock(lockPath: string): Promise<boolean> {
-    try {
-      const info = await stat(lockPath);
-      const raw = await readFile(lockPath, 'utf8');
-      let parsed: Partial<LockPayload> | null = null;
-      try {
-        parsed = JSON.parse(raw) as Partial<LockPayload>;
-      } catch {
-        // Corrupt or partially written lock older than stale threshold can be cleared.
-      }
-
-      const ageMs = Date.now() - info.mtimeMs;
-      const deadOwner = parsed?.pid !== undefined && parsed.pid !== process.pid && !isProcessAlive(parsed.pid);
-      if (ageMs > this.lockStaleMs || deadOwner) {
-        await rm(lockPath, { force: true });
-        return true;
-      }
-    } catch {
-      return true;
-    }
-    return false;
-  }
 
   async withIdempotency<T>(scope: string, key: string | undefined, operation: () => Promise<T>): Promise<T> {
     if (key === undefined) {
