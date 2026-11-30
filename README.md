@@ -10,6 +10,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![MCP SDK v2](https://img.shields.io/badge/MCP_SDK-v2.4-6E56CF?style=flat-square)](https://ts.sdk.modelcontextprotocol.io/v2/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+[![M8ven Score](https://m8ven.ai/badge/mcp/albetsurya-agent-guardrail-4ksqc9?v=cba8d21290ae0c33f4cf6bed4e1a6760)](https://m8ven.ai/mcp/albetsurya-agent-guardrail-4ksqc9?s=readme)
 
 [Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [Capabilities](#-five-core-capabilities) · [Integrations](#-platform-integrations) · [Architecture](#-architecture--security)
 
