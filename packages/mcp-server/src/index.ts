@@ -31,8 +31,53 @@ const verificationProvenanceSchema = z.enum(['agent_reported', 'host_observed', 
 const decisionSchema = z.enum(['approved', 'rejected', 'deferred']);
 const alignmentStatusSchema = z.enum(['aligned', 'needs_clarification', 'scope_change']);
 
-const READ_ONLY_ANNOTATIONS = { readOnlyHint: true, idempotentHint: true, openWorldHint: false } as const;
-const WRITE_ANNOTATIONS = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+// Declare every MCP risk hint explicitly so hosts do not have to infer defaults.
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
+// Project initialization/brief/scope actions can replace existing project state.
+const PROJECT_WRITE_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
+// Planning can overwrite existing task fields, statuses, and acceptance criteria.
+const PLAN_WRITE_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
+// Scope decisions are append-oriented/state transitions; no existing history is deleted.
+const SCOPE_WRITE_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
+// Verification evidence is recorded and task completion is a non-destructive state transition.
+const VERIFY_WRITE_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
+// Handoffs are retained as append-only history.
+const HANDOFF_WRITE_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
 
 function store(): ProjectStore {
   return new ProjectStore(resolveProjectRoot());
@@ -194,7 +239,7 @@ export function createServer(): McpServer {
         expected_revision: z.number().int().positive().optional(),
         expected_version: z.number().int().positive().optional(),
       }),
-      annotations: WRITE_ANNOTATIONS,
+      annotations: PROJECT_WRITE_ANNOTATIONS,
     },
     async ({ action, ...args }) =>
       run(async () => {
@@ -258,7 +303,7 @@ export function createServer(): McpServer {
         expected_revision: z.number().int().positive().optional(),
         idempotency_key: z.string().min(1).max(128).optional(),
       }),
-      annotations: WRITE_ANNOTATIONS,
+      annotations: PLAN_WRITE_ANNOTATIONS,
     },
     async ({ action, idempotency_key, ...args }) =>
       run(async () => {
@@ -372,7 +417,7 @@ export function createServer(): McpServer {
         supersedes_id: z.string().optional(),
         idempotency_key: z.string().min(1).max(128).optional(),
       }),
-      annotations: WRITE_ANNOTATIONS,
+      annotations: SCOPE_WRITE_ANNOTATIONS,
     },
     async ({ action, idempotency_key, ...args }) =>
       run(async () => {
@@ -442,7 +487,7 @@ export function createServer(): McpServer {
         require_trusted: z.boolean().optional(),
         idempotency_key: z.string().min(1).max(128).optional(),
       }),
-      annotations: WRITE_ANNOTATIONS,
+      annotations: VERIFY_WRITE_ANNOTATIONS,
     },
     async ({ action, task_id, idempotency_key, ...args }) =>
       run(async () => {
@@ -489,7 +534,7 @@ export function createServer(): McpServer {
         checks: z.array(z.string()).optional(),
         idempotency_key: z.string().min(1).max(128).optional(),
       }),
-      annotations: WRITE_ANNOTATIONS,
+      annotations: HANDOFF_WRITE_ANNOTATIONS,
     },
     async ({ summary, next_action, completed, blockers, files_changed, checks, idempotency_key }) =>
       run(() =>
