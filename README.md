@@ -168,7 +168,7 @@ node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJ
     ┌────────────────────────────────────────────────────────────────────┐
     │  @agent-guardrail/core (Deterministic Domain & Guardrail Engine)   │
     │  • Zod v4 strict validation & state machines                       │
-    │  • Atomic temp-file writes + exclusive .write.lock (stale PID safe)│
+    │  • Atomic temp-file writes + exclusive .write.lock (no unsafe automatic stale-lock reclamation)│
     │  • Optimistic revision control (REVISION_CONFLICT)                 │
     │  • Symlink-escape prevention (root, directory, leaf file checks)   │
     │  • Corrupt JSON quarantine snapshots (.backups/)                   │
