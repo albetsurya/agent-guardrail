@@ -50,15 +50,6 @@ interface LockPayload {
   acquired_at: string;
 }
 
-function isProcessAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
-  }
-}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -432,7 +423,7 @@ export class StorageEngine {
           }
         }
       } catch {
-        // Best-effort release; stale cleanup handles orphaned locks.
+        // Best-effort release. Orphaned locks require explicit operator inspection.
       }
       if (inProcessQueues.get(queueKey) === currentQueue) {
         inProcessQueues.delete(queueKey);
@@ -440,7 +431,6 @@ export class StorageEngine {
       releaseQueue();
     }
   }
-
 
   async withIdempotency<T>(scope: string, key: string | undefined, operation: () => Promise<T>): Promise<T> {
     if (key === undefined) {
