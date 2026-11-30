@@ -12,7 +12,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 [![M8ven Score](https://m8ven.ai/badge/mcp/albetsurya-agent-guardrail-4ksqc9?v=cba8d21290ae0c33f4cf6bed4e1a6760)](https://m8ven.ai/mcp/albetsurya-agent-guardrail-4ksqc9?s=readme)
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [Capabilities](#-five-core-capabilities) · [Integrations](#-platform-integrations) · [Architecture](#-architecture--security)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [Capabilities](#-five-core-capabilities) · [Integrations](#-platform-integrations) · [Architecture](#-architecture--security) · [Privacy](PRIVACY.md)
 
 </div>
 
@@ -194,6 +194,7 @@ node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJ
 - [Platform Compatibility](docs/platform-compatibility.md) — Host capabilities and validation status
 - [Platform Install Guide](docs/platform-install.md) — Step-by-step setup per IDE/agent
 - [Security Model](docs/security.md) & [Security Policy](SECURITY.md) — Threat model, symlink jails, and responsible disclosure
+- [Privacy Policy](PRIVACY.md) — What AgentGuardrail stores locally and how connected AI hosts and third-party services are handled
 - [Contributing](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md), and [Third-Party Notices](THIRD_PARTY_NOTICES.md) — Contributor workflow and MIT attribution
 - [Changelog](CHANGELOG.md) — Release history
 
