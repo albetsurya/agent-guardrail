@@ -285,11 +285,13 @@ describe('Phase 1 Domain Core & Hardening', () => {
     await writeFile(lockPath, JSON.stringify({ token: 'dead', pid: 999999, acquired_at: '2020-01-01T00:00:00.000Z' }));
     const past = new Date(Date.now() - 120_000);
     await utimes(lockPath, past, past);
-    await expect(fastTimeoutStore.recordDecision({
-      title: 'Blocked by orphan lock',
-      context: 'An orphaned lock exists',
-      rationale: 'Do not silently remove locks',
-    })).rejects.toMatchObject({ code: 'LOCK_TIMEOUT' });
+    await expect(
+      fastTimeoutStore.recordDecision({
+        title: 'Blocked by orphan lock',
+        context: 'An orphaned lock exists',
+        rationale: 'Do not silently remove locks',
+      }),
+    ).rejects.toMatchObject({ code: 'LOCK_TIMEOUT' });
     expect(JSON.parse(await readFile(lockPath, 'utf8'))).toMatchObject({ token: 'dead', pid: 999999 });
     await rm(lockPath);
 
@@ -303,7 +305,10 @@ describe('Phase 1 Domain Core & Hardening', () => {
     // An aged lock belonging to a live process must also remain untouched.
     const blocker = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], { stdio: 'ignore' });
     try {
-      await writeFile(lockPath, JSON.stringify({ token: 'live', pid: blocker.pid, acquired_at: new Date().toISOString() }));
+      await writeFile(
+        lockPath,
+        JSON.stringify({ token: 'live', pid: blocker.pid, acquired_at: new Date().toISOString() }),
+      );
       await utimes(lockPath, past, past);
       await expect(fastTimeoutStore.saveBrief({ outcome: 'Contended' })).rejects.toMatchObject({
         code: 'LOCK_TIMEOUT',
