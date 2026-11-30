@@ -25,7 +25,8 @@ AgentGuardrail explicitly separates verification claims from locally observed ex
 - Reject traversal-like IDs and symlinked state directories.
 - Use atomic writes and restrictive file permissions where the platform supports them.
 - Do not overwrite corrupt state. Report the affected file and a recovery path.
-- Add process locking and race-condition tests before claiming safe concurrent writes.
+- Serialize writes with an exclusive lockfile. Never reclaim an existing lock automatically: PID checks and age-based deletion are subject to races and PID reuse.
+- If a write times out, inspect `.agentguardrail/.write.lock` and verify its owner is no longer active before manually removing it. Malformed lock files also require manual inspection.
 
 ## Approval boundaries
 - Brief and scope approval tools require an explicit `user_confirmed` attestation.
