@@ -264,7 +264,7 @@ describe('Phase 1 Domain Core & Hardening', () => {
     }
   });
 
-  it('serializes concurrent mutations safely and recovers stale process locks', async () => {
+  it('serializes concurrent mutations and never reclaims an existing lock automatically', async () => {
     await Promise.all(
       Array.from({ length: 8 }, (_, index) =>
         store.createTask({
@@ -278,30 +278,37 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(await store.listTasks()).toHaveLength(8);
     await expect(lstat(path.join(root, STATE_DIR, LOCK_FILE_NAME))).rejects.toMatchObject({ code: 'ENOENT' });
 
-    // Stale lock held by a dead PID should be reclaimed cleanly.
     const lockPath = path.join(root, STATE_DIR, LOCK_FILE_NAME);
+    const fastTimeoutStore = new ProjectStore(root, { lockTimeoutMs: 80, lockRetryIntervalMs: 10 });
+
+    // Even a dead-owner lock is preserved for explicit, operator-controlled recovery.
     await writeFile(lockPath, JSON.stringify({ token: 'dead', pid: 999999, acquired_at: '2020-01-01T00:00:00.000Z' }));
     const past = new Date(Date.now() - 120_000);
     await utimes(lockPath, past, past);
+    await expect(fastTimeoutStore.recordDecision({
+      title: 'Blocked by orphan lock',
+      context: 'An orphaned lock exists',
+      rationale: 'Do not silently remove locks',
+    })).rejects.toMatchObject({ code: 'LOCK_TIMEOUT' });
+    expect(JSON.parse(await readFile(lockPath, 'utf8'))).toMatchObject({ token: 'dead', pid: 999999 });
+    await rm(lockPath);
 
-    const created = await store.recordDecision({
-      title: 'Recovered lock',
-      context: 'Stale lock existed',
-      rationale: 'Stale lock cleanup allows progress',
+    const recovered = await store.recordDecision({
+      title: 'Manual lock recovery',
+      context: 'The operator verified the old owner was gone',
+      rationale: 'Manual removal is explicit and auditable',
     });
-    expect(created.id).toMatch(/^DEC-/);
+    expect(recovered.id).toMatch(/^DEC-/);
 
-    // Live process lock contention should time out cleanly.
+    // An aged lock belonging to a live process must also remain untouched.
     const blocker = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], { stdio: 'ignore' });
     try {
-      await writeFile(
-        lockPath,
-        JSON.stringify({ token: 'live', pid: blocker.pid, acquired_at: new Date().toISOString() }),
-      );
-      const fastTimeoutStore = new ProjectStore(root, { lockTimeoutMs: 80, lockRetryIntervalMs: 10 });
+      await writeFile(lockPath, JSON.stringify({ token: 'live', pid: blocker.pid, acquired_at: new Date().toISOString() }));
+      await utimes(lockPath, past, past);
       await expect(fastTimeoutStore.saveBrief({ outcome: 'Contended' })).rejects.toMatchObject({
         code: 'LOCK_TIMEOUT',
       });
+      expect(JSON.parse(await readFile(lockPath, 'utf8'))).toMatchObject({ token: 'live', pid: blocker.pid });
     } finally {
       blocker.kill('SIGKILL');
       await new Promise<void>((resolve) => blocker.once('close', () => resolve()));
