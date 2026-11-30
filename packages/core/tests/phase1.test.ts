@@ -26,6 +26,11 @@ describe('Phase 1 Domain Core & Hardening', () => {
     await store.initialize('Phase One App');
   });
 
+  it.skipIf(process.platform === 'win32')('creates the state directory with owner-only permissions', async () => {
+    const info = await lstat(store.stateRoot);
+    expect(info.mode & 0o777).toBe(0o700);
+  });
+
   afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   });
