@@ -142,7 +142,7 @@ export class StorageEngine {
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         try {
-          await mkdir(current);
+          await mkdir(current, { mode: 0o700 });
         } catch (mkdirError) {
           if ((mkdirError as NodeJS.ErrnoException).code !== 'EEXIST') throw mkdirError;
         }
