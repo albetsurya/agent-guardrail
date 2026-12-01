@@ -227,8 +227,6 @@ describe('Phase 1 Domain Core & Hardening', () => {
   });
 
   it('preserves corrupt state and reports when its backup cannot be created', async () => {
-    const store = new ProjectStore(root);
-    await store.initialize('Backup failure');
     const briefPath = path.join(root, STATE_DIR, 'brief.json');
     const corruptPayload = '{ "outcome": INVALID_JSON }';
     await writeFile(briefPath, corruptPayload, 'utf8');
