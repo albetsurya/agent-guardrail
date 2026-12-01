@@ -128,6 +128,9 @@ describe('AgentGuardrail MCP stdio server', () => {
   });
 
   it('supports the full end-to-end project journey, resources, prompts, idempotency, and guards over stdio', async () => {
+    const mcpPackage = JSON.parse(await readFile(path.join(SERVER_DIR, 'package.json'), 'utf8')) as {
+      version: string;
+    };
     const client = new StdioMcpHarness(root);
     try {
       const init = await client.request('initialize', {
@@ -135,7 +138,7 @@ describe('AgentGuardrail MCP stdio server', () => {
         capabilities: {},
         clientInfo: { name: 'vitest-stdio', version: '0.1.0' },
       });
-      expect(init.result?.serverInfo).toEqual({ name: 'AgentGuardrail', version: '0.1.0' });
+      expect(init.result?.serverInfo).toEqual({ name: 'AgentGuardrail', version: mcpPackage.version });
       expect(init.result?.capabilities).toMatchObject({ tools: {}, resources: {}, prompts: {} });
       expect((init.result as { instructions?: string } | undefined)?.instructions).toContain('guardrail_read');
       client.notify('notifications/initialized');
