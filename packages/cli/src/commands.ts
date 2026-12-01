@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Writable } from 'node:stream';
 import {
   type Criterion,
@@ -41,6 +42,10 @@ import {
   removeCliSkills,
   runProjectSetup,
 } from './skills.js';
+
+const cliPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
 
 export interface CliContext {
   projectRoot?: string;
@@ -110,7 +115,7 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
   program
     .name('agent-guard')
     .description('Universal AI Coding Guardrails — Keep your AI build on course.')
-    .version('0.1.0')
+    .version(cliPackage.version)
     .exitOverride()
     .configureOutput({
       writeOut: (str) => out.write(str),

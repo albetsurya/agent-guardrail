@@ -35,6 +35,15 @@ async function execCli(root: string, args: string[], interactiveInput?: string, 
 }
 
 describe('AgentGuardrail CLI', () => {
+  it('reports the version declared in package.json', async () => {
+    const packageJson = JSON.parse(await readFile(path.join(CLI_DIR, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+    const res = await execCli(root, ['--version']);
+    expect(res.code).toBe(0);
+    expect(res.stdout.trim()).toBe(packageJson.version);
+  });
+
   let root: string;
 
   beforeEach(async () => {
