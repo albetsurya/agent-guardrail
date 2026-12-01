@@ -226,6 +226,22 @@ describe('Phase 1 Domain Core & Hardening', () => {
     ).rejects.toBeInstanceOf(RevisionConflictError);
   });
 
+  it('preserves corrupt state and reports when its backup cannot be created', async () => {
+    const store = new ProjectStore(root);
+    await store.initialize('Backup failure');
+    const briefPath = path.join(root, STATE_DIR, 'brief.json');
+    const corruptPayload = '{ "outcome": INVALID_JSON }';
+    await writeFile(briefPath, corruptPayload, 'utf8');
+    await writeFile(path.join(root, STATE_DIR, '.backups'), 'not a directory', 'utf8');
+
+    await expect(store.brief()).rejects.toMatchObject({
+      name: 'CorruptStateError',
+      backupPath: undefined,
+      message: expect.stringContaining('A backup could not be created'),
+    });
+    expect(await readFile(briefPath, 'utf8')).toBe(corruptPayload);
+  });
+
   it('backs up corrupt JSON without overwriting it and reports details in doctor()', async () => {
     const briefPath = path.join(root, STATE_DIR, 'brief.json');
     const corruptPayload = '{ "schema_version": 1, "outcome": INVALID_JSON }';
