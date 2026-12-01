@@ -35,3 +35,9 @@ pnpm verify:release
 - [x] Linux, macOS, and Windows CI green on GitHub Actions.
 - [ ] Publish v0.1.0 packages to npm (`NPM_TOKEN` or manual `npm login`) & tag release.
 - [ ] Live interactive verification inside each target host session.
+
+## Storage compatibility note
+
+`StorageOptions.lockStaleMs` remains in the public TypeScript interface so existing callers continue to compile, but it is deprecated and intentionally ignored. Existing lockfiles are never removed automatically, regardless of age or recorded PID. A timeout requires an operator to inspect `.agentguardrail/.write.lock`, verify that the recorded owner is no longer active, and remove the file manually. This is an operational behavior change for deployments that previously depended on automatic stale-lock reclamation.
+
+This policy favors avoiding deletion of a live writer's lock over automatic recovery from an orphaned lock. It does not make path-based filesystem operations race-free against a hostile process running under the same OS account.
