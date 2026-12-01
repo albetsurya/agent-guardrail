@@ -143,3 +143,25 @@ Reference projects for product research (not dependencies):
 - SpecDrive: https://github.com/Connected-Mate/specdrive
 - Vibe Engineering: https://github.com/ZEST-im/vibe-engineering
 - Vibe Coding Library: https://github.com/arty-kk/vibe-coding
+
+## 12. Rust Policy Engine addendum
+
+**Status:** Approved architecture extension; implementation not started.
+
+The Rust Engine is an internal subsystem of AgentGuardrail, not a separate replacement product.
+
+### Goals
+- Deterministic evaluation of normalized structured policy requests.
+- Stable decision outcomes and reason codes.
+- Cross-language compatibility through a versioned contract.
+- NAPI-RS integration used by the existing TypeScript Core.
+
+### Explicit boundaries
+- TypeScript Core remains responsible for project state, JSON/Markdown storage, approval workflow, audit persistence, CLI and MCP orchestration.
+- Rust does not own a parallel store, perform network I/O, execute shell commands, or intercept arbitrary host actions.
+- Semantic interpretation of natural-language requests remains outside the deterministic evaluator.
+- A passing policy decision is not proof of execution or universal enforcement.
+- Existing human approval remains the only workflow that can authorize a protected scope transition; the current boolean attestation is not cryptographic proof of human identity.
+
+See [Rust Engine PRD](rust-engine-prd.md), [CLI UX](rust-engine-ux-cli.md), and [Technical Architecture](rust-engine-architecture.md).
+
