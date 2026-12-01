@@ -420,6 +420,17 @@ describe('Phase 1 Domain Core & Hardening', () => {
       backups.map((name) => readFile(path.join(root, STATE_DIR, '.backups', name), 'utf8')),
     );
     expect(contents).toEqual(expect.arrayContaining([malformed, '[]']));
+
+    const report = await store.doctor();
+    expect(report.ok).toBe(false);
+    expect(report.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          file: `${STATE_DIR}/.idempotency.json`,
+          code: 'CORRUPT_PROJECT_STATE',
+        }),
+      ]),
+    );
   });
 
   it('resolves AGENT_GUARDRAIL_ROOT before falling back to process.cwd()', () => {
