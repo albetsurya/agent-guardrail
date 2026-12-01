@@ -30,3 +30,8 @@ AgentGuardrail keeps AI-assisted software projects aligned with a human-approved
 
 ## Definition of done
 A change is done only when its acceptance criteria are met, relevant tests pass, verification evidence is recorded, documentation is updated, and the final report clearly lists limitations and unverified items.
+
+
+## Rust Anything skill
+
+When working on the approved Rust evaluator, read `.agents/skills/rust-anything/AGENTGUARDRAIL.md` before consulting the vendored Rust Anything skill. The project-specific boundary is authoritative and narrows the upstream workflow. Use only the TypeScript/NAPI-RS interoperability guidance that fits the approved architecture; never initiate whole-app migration or rewrite TypeScript ownership boundaries.
