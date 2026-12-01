@@ -264,7 +264,7 @@ export class StorageEngine {
 
   private async backupCorruptFile(targetPath: string, raw: string): Promise<string | undefined> {
     const backupDir = path.join(this.stateRoot, BACKUP_DIR_NAME);
-      await this.ensureSafeDirectory(backupDir);
+    await this.ensureSafeDirectory(backupDir);
 
     const relToState = path
       .relative(this.stateRoot, targetPath)
