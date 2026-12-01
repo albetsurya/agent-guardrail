@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import {
   GuardrailError,
   type Milestone,
@@ -10,6 +11,10 @@ import {
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
+
+const mcpPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
 
 const readTargetSchema = z.enum([
   'compass',
@@ -138,7 +143,10 @@ const SERVER_INSTRUCTIONS = [
 ].join(' ');
 
 export function createServer(): McpServer {
-  const server = new McpServer({ name: 'AgentGuardrail', version: '0.1.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const server = new McpServer(
+    { name: 'AgentGuardrail', version: mcpPackage.version },
+    { instructions: SERVER_INSTRUCTIONS },
+  );
 
   // --- 1. Read tool ---
 
