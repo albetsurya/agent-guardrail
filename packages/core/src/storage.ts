@@ -263,28 +263,26 @@ export class StorageEngine {
   }
 
   private async backupCorruptFile(targetPath: string, raw: string): Promise<string | undefined> {
-    try {
-      const backupDir = path.join(this.stateRoot, BACKUP_DIR_NAME);
+    const backupDir = path.join(this.stateRoot, BACKUP_DIR_NAME);
       await this.ensureSafeDirectory(backupDir);
 
-      const relToState = path
-        .relative(this.stateRoot, targetPath)
-        .replaceAll(path.sep, '__')
-        .replaceAll(':', '_')
-        .replaceAll('..', '_');
-      const digest = createHash('sha256').update(raw).digest('hex').slice(0, 12);
-      const existing = (await readdir(backupDir)).filter(
-        (name) => name.startsWith(`${relToState}.`) && name.endsWith(`.${digest}.bak`),
-      );
-      if (existing.length > 0 && existing[0]) {
-        return this.relativePath(path.join(backupDir, existing[0]));
-      }
-
-      const timestamp = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-');
-      const backupPath = path.join(backupDir, `${relToState}.${timestamp}.${digest}.bak`);
-      await this.writeTextAtomic(backupPath, raw);
-      return this.relativePath(backupPath);
+    const relToState = path
+      .relative(this.stateRoot, targetPath)
+      .replaceAll(path.sep, '__')
+      .replaceAll(':', '_')
+      .replaceAll('..', '_');
+    const digest = createHash('sha256').update(raw).digest('hex').slice(0, 12);
+    const existing = (await readdir(backupDir)).filter(
+      (name) => name.startsWith(`${relToState}.`) && name.endsWith(`.${digest}.bak`),
+    );
+    if (existing.length > 0 && existing[0]) {
+      return this.relativePath(path.join(backupDir, existing[0]));
     }
+
+    const timestamp = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-');
+    const backupPath = path.join(backupDir, `${relToState}.${timestamp}.${digest}.bak`);
+    await this.writeTextAtomic(backupPath, raw);
+    return this.relativePath(backupPath);
   }
 
   async readJson<T>(targetPath: string, schema: { parse: (value: unknown) => T }): Promise<T> {
