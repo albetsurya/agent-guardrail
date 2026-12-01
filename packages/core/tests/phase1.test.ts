@@ -409,9 +409,9 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(await readFile(idempotencyPath, 'utf8')).toBe(malformed);
 
     await writeFile(idempotencyPath, '[]', 'utf8');
-    await expect(store.withIdempotency('create_task', 'array-state', async () => 'should not run')).rejects.toBeInstanceOf(
-      CorruptStateError,
-    );
+    await expect(
+      store.withIdempotency('create_task', 'array-state', async () => 'should not run'),
+    ).rejects.toBeInstanceOf(CorruptStateError);
     expect(await readFile(idempotencyPath, 'utf8')).toBe('[]');
 
     const backups = await readdir(path.join(root, STATE_DIR, '.backups'));
