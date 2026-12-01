@@ -41,3 +41,25 @@ pnpm verify:release
 `StorageOptions.lockStaleMs` remains in the public TypeScript interface so existing callers continue to compile, but it is deprecated and intentionally ignored. Existing lockfiles are never removed automatically, regardless of age or recorded PID. A timeout requires an operator to inspect `.agentguardrail/.write.lock`, verify that the recorded owner is no longer active, and remove the file manually. This is an operational behavior change for deployments that previously depended on automatic stale-lock reclamation.
 
 This policy favors avoiding deletion of a live writer's lock over automatic recovery from an orphaned lock. It does not make path-based filesystem operations race-free against a hostile process running under the same OS account.
+
+## Rust Engine extension gates (planned)
+
+The following checks become required when the Rust workspace and NAPI package are implemented:
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+pnpm --filter @agent-guardrail/native test
+pnpm test
+pnpm build
+```
+
+- Share versioned golden JSON fixtures between Rust evaluator tests and TypeScript integration tests.
+- Build and smoke-test each declared NAPI target in CI before publishing.
+- Verify that missing native binaries produce an explicit actionable error.
+- Keep existing Linux/macOS/Windows TypeScript CI and MCP stdio tests green.
+- Benchmark pure Rust evaluation separately from NAPI overhead; publish methodology and results before making performance claims.
+
+These are planned gates, not checks that have already run.
+
