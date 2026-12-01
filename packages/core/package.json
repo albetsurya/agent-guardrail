@@ -1,6 +1,6 @@
 {
   "name": "@agent-guardrail/core",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "MIT",
   "description": "Local-first domain engine, Zod contracts, and filesystem store for AgentGuardrail.",
   "type": "module",
