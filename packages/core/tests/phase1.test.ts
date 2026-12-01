@@ -398,6 +398,30 @@ describe('Phase 1 Domain Core & Hardening', () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it('backs up malformed and structurally invalid idempotency state', async () => {
+    const idempotencyPath = path.join(root, STATE_DIR, '.idempotency.json');
+    const malformed = '{"create_task:broken": ';
+    await writeFile(idempotencyPath, malformed, 'utf8');
+
+    await expect(store.withIdempotency('create_task', 'broken', async () => 'should not run')).rejects.toBeInstanceOf(
+      CorruptStateError,
+    );
+    expect(await readFile(idempotencyPath, 'utf8')).toBe(malformed);
+
+    await writeFile(idempotencyPath, '[]', 'utf8');
+    await expect(store.withIdempotency('create_task', 'array-state', async () => 'should not run')).rejects.toBeInstanceOf(
+      CorruptStateError,
+    );
+    expect(await readFile(idempotencyPath, 'utf8')).toBe('[]');
+
+    const backups = await readdir(path.join(root, STATE_DIR, '.backups'));
+    expect(backups).toHaveLength(2);
+    const contents = await Promise.all(
+      backups.map((name) => readFile(path.join(root, STATE_DIR, '.backups', name), 'utf8')),
+    );
+    expect(contents).toEqual(expect.arrayContaining([malformed, '[]']));
+  });
+
   it('resolves AGENT_GUARDRAIL_ROOT before falling back to process.cwd()', () => {
     const prevCanonical = process.env.AGENT_GUARDRAIL_ROOT;
     try {
