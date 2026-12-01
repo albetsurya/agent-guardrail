@@ -4,6 +4,7 @@ import {
   ApprovalRequiredError,
   CorruptStateError,
   GuardrailError,
+  NotInitializedError,
   RevisionConflictError,
   ValidationError,
 } from '../errors.js';
@@ -25,7 +26,7 @@ import {
   utcNow,
   VerificationSchema,
 } from '../models.js';
-import { BACKUP_DIR_NAME, COLLECTIONS, LOCK_FILE_NAME, type StorageEngine } from '../storage.js';
+import { BACKUP_DIR_NAME, COLLECTIONS, IDEMPOTENCY_FILE_NAME, LOCK_FILE_NAME, type StorageEngine } from '../storage.js';
 
 export type BriefEditableFields = Partial<
   Pick<
@@ -194,6 +195,25 @@ export class ProjectService {
       { file: `${stateRel}/brief.json`, run: () => this.brief() },
       { file: `${stateRel}/scope.json`, run: () => this.scope() },
     ];
+
+    checks.push({
+      file: `${stateRel}/${IDEMPOTENCY_FILE_NAME}`,
+      run: async () => {
+        try {
+          return await this.storage.readJson(this.storage.stateFile(IDEMPOTENCY_FILE_NAME), {
+            parse(value) {
+              if (!value || typeof value !== 'object' || Array.isArray(value)) {
+                throw new SyntaxError('Idempotency state must be a JSON object.');
+              }
+              return value;
+            },
+          });
+        } catch (error) {
+          if (error instanceof NotInitializedError) return undefined;
+          throw error;
+        }
+      },
+    });
 
     const collectionSchemas: Array<[string, { parse: (value: unknown) => unknown }]> = [
       ['milestones', MilestoneSchema],
