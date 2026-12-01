@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-01
+
 ### Changed
 - **Filesystem lock recovery and corruption handling**:
   - Existing `.write.lock` files are no longer reclaimed automatically based on lock age or PID liveness. A timed-out writer must inspect the lock owner and perform manual recovery only after verifying that the owner is no longer active.
