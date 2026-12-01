@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-01
+
+### Fixed
+- The MCP server now reports its version from `packages/mcp-server/package.json` during the MCP initialize handshake, keeping host-visible metadata aligned with the published package.
+
 ## [0.1.2] - 2026-12-01
 
 ### Fixed
