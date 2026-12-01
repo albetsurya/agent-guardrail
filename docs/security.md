@@ -23,9 +23,12 @@ AgentGuardrail explicitly separates verification claims from locally observed ex
 - Resolve project root once from trusted process configuration (`AGENT_GUARDRAIL_ROOT`) or current working directory.
 - Reject paths that resolve outside the project root.
 - Reject traversal-like IDs and symlinked state directories.
-- Use atomic writes and restrictive file permissions where the platform supports them.
+- Create new state directories with owner-only permissions (`0o700`) and new state files with owner-only permissions (`0o600`) where the platform supports POSIX modes. Existing directories are not chmodded retroactively.
+- Use same-directory temporary files and rename for atomic replacement. This protects readers from observing partially written file contents on filesystems that provide atomic rename; it does not guarantee crash durability because file and directory metadata are not explicitly fsynced.
 - Do not overwrite corrupt state. Report the affected file and a recovery path.
-- Add process locking and race-condition tests before claiming safe concurrent writes.
+- Serialize cooperating AgentGuardrail writers with an exclusive lockfile. Never reclaim an existing lock automatically: PID checks and age-based deletion are subject to races and PID reuse.
+- If a write times out, inspect `.agentguardrail/.write.lock` and verify its owner is no longer active before manually removing it. Malformed lock files also require manual inspection.
+- Filesystem checks use path-based Node.js APIs and cannot eliminate every TOCTOU race against another process running with the same OS account and concurrently replacing project directories or lockfiles. The lock coordinates cooperating AgentGuardrail processes; it is not a defense against a hostile same-user process. Keep the project directory under a trusted account and do not treat AgentGuardrail as an OS security boundary.
 
 ## Approval boundaries
 - Brief and scope approval tools require an explicit `user_confirmed` attestation.

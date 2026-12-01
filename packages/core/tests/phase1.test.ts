@@ -26,6 +26,11 @@ describe('Phase 1 Domain Core & Hardening', () => {
     await store.initialize('Phase One App');
   });
 
+  it.skipIf(process.platform === 'win32')('creates the state directory with owner-only permissions', async () => {
+    const info = await lstat(store.stateRoot);
+    expect(info.mode & 0o077).toBe(0);
+  });
+
   afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   });
@@ -221,6 +226,20 @@ describe('Phase 1 Domain Core & Hardening', () => {
     ).rejects.toBeInstanceOf(RevisionConflictError);
   });
 
+  it('preserves corrupt state and reports when its backup cannot be created', async () => {
+    const briefPath = path.join(root, STATE_DIR, 'brief.json');
+    const corruptPayload = '{ "outcome": INVALID_JSON }';
+    await writeFile(briefPath, corruptPayload, 'utf8');
+    await writeFile(path.join(root, STATE_DIR, '.backups'), 'not a directory', 'utf8');
+
+    await expect(store.brief()).rejects.toMatchObject({
+      name: 'CorruptStateError',
+      backupPath: undefined,
+      message: expect.stringContaining('A backup could not be created'),
+    });
+    expect(await readFile(briefPath, 'utf8')).toBe(corruptPayload);
+  });
+
   it('backs up corrupt JSON without overwriting it and reports details in doctor()', async () => {
     const briefPath = path.join(root, STATE_DIR, 'brief.json');
     const corruptPayload = '{ "schema_version": 1, "outcome": INVALID_JSON }';
@@ -264,7 +283,7 @@ describe('Phase 1 Domain Core & Hardening', () => {
     }
   });
 
-  it('serializes concurrent mutations safely and recovers stale process locks', async () => {
+  it('serializes concurrent mutations and never reclaims an existing lock automatically', async () => {
     await Promise.all(
       Array.from({ length: 8 }, (_, index) =>
         store.createTask({
@@ -278,30 +297,42 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(await store.listTasks()).toHaveLength(8);
     await expect(lstat(path.join(root, STATE_DIR, LOCK_FILE_NAME))).rejects.toMatchObject({ code: 'ENOENT' });
 
-    // Stale lock held by a dead PID should be reclaimed cleanly.
     const lockPath = path.join(root, STATE_DIR, LOCK_FILE_NAME);
+    const fastTimeoutStore = new ProjectStore(root, { lockTimeoutMs: 80, lockRetryIntervalMs: 10 });
+
+    // Even a dead-owner lock is preserved for explicit, operator-controlled recovery.
     await writeFile(lockPath, JSON.stringify({ token: 'dead', pid: 999999, acquired_at: '2020-01-01T00:00:00.000Z' }));
     const past = new Date(Date.now() - 120_000);
     await utimes(lockPath, past, past);
+    await expect(
+      fastTimeoutStore.recordDecision({
+        title: 'Blocked by orphan lock',
+        context: 'An orphaned lock exists',
+        rationale: 'Do not silently remove locks',
+      }),
+    ).rejects.toMatchObject({ code: 'LOCK_TIMEOUT' });
+    expect(JSON.parse(await readFile(lockPath, 'utf8'))).toMatchObject({ token: 'dead', pid: 999999 });
+    await rm(lockPath);
 
-    const created = await store.recordDecision({
-      title: 'Recovered lock',
-      context: 'Stale lock existed',
-      rationale: 'Stale lock cleanup allows progress',
+    const recovered = await store.recordDecision({
+      title: 'Manual lock recovery',
+      context: 'The operator verified the old owner was gone',
+      rationale: 'Manual removal is explicit and auditable',
     });
-    expect(created.id).toMatch(/^DEC-/);
+    expect(recovered.id).toMatch(/^DEC-/);
 
-    // Live process lock contention should time out cleanly.
+    // An aged lock belonging to a live process must also remain untouched.
     const blocker = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], { stdio: 'ignore' });
     try {
       await writeFile(
         lockPath,
         JSON.stringify({ token: 'live', pid: blocker.pid, acquired_at: new Date().toISOString() }),
       );
-      const fastTimeoutStore = new ProjectStore(root, { lockTimeoutMs: 80, lockRetryIntervalMs: 10 });
+      await utimes(lockPath, past, past);
       await expect(fastTimeoutStore.saveBrief({ outcome: 'Contended' })).rejects.toMatchObject({
         code: 'LOCK_TIMEOUT',
       });
+      expect(JSON.parse(await readFile(lockPath, 'utf8'))).toMatchObject({ token: 'live', pid: blocker.pid });
     } finally {
       blocker.kill('SIGKILL');
       await new Promise<void>((resolve) => blocker.once('close', () => resolve()));
@@ -379,6 +410,41 @@ describe('Phase 1 Domain Core & Hardening', () => {
         }),
       ),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('backs up malformed and structurally invalid idempotency state', async () => {
+    const idempotencyPath = path.join(root, STATE_DIR, '.idempotency.json');
+    const malformed = '{"create_task:broken": ';
+    await writeFile(idempotencyPath, malformed, 'utf8');
+
+    await expect(store.withIdempotency('create_task', 'broken', async () => 'should not run')).rejects.toBeInstanceOf(
+      CorruptStateError,
+    );
+    expect(await readFile(idempotencyPath, 'utf8')).toBe(malformed);
+
+    await writeFile(idempotencyPath, '[]', 'utf8');
+    await expect(
+      store.withIdempotency('create_task', 'array-state', async () => 'should not run'),
+    ).rejects.toBeInstanceOf(CorruptStateError);
+    expect(await readFile(idempotencyPath, 'utf8')).toBe('[]');
+
+    const backups = await readdir(path.join(root, STATE_DIR, '.backups'));
+    expect(backups).toHaveLength(2);
+    const contents = await Promise.all(
+      backups.map((name) => readFile(path.join(root, STATE_DIR, '.backups', name), 'utf8')),
+    );
+    expect(contents).toEqual(expect.arrayContaining([malformed, '[]']));
+
+    const report = await store.doctor();
+    expect(report.ok).toBe(false);
+    expect(report.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          file: `${STATE_DIR}/.idempotency.json`,
+          code: 'CORRUPT_PROJECT_STATE',
+        }),
+      ]),
+    );
   });
 
   it('resolves AGENT_GUARDRAIL_ROOT before falling back to process.cwd()', () => {

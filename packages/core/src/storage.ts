@@ -12,7 +12,6 @@ import {
   realpath,
   rename,
   rm,
-  stat,
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
@@ -39,6 +38,7 @@ const activeLockQueueKey = new AsyncLocalStorage<string>();
 
 export interface StorageOptions {
   lockTimeoutMs?: number;
+  /** @deprecated Lock files are never reclaimed automatically; retained for source compatibility. */
   lockStaleMs?: number;
   lockRetryIntervalMs?: number;
   stateDir?: string;
@@ -48,16 +48,6 @@ interface LockPayload {
   token: string;
   pid: number;
   acquired_at: string;
-}
-
-function isProcessAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
-  }
 }
 
 function delay(ms: number): Promise<void> {
@@ -75,7 +65,6 @@ export class StorageEngine {
   readonly projectRoot: string;
   readonly stateRoot: string;
   private readonly lockTimeoutMs: number;
-  private readonly lockStaleMs: number;
   private readonly lockRetryIntervalMs: number;
 
   constructor(projectRoot = resolveProjectRoot(), options: StorageOptions = {}) {
@@ -83,7 +72,6 @@ export class StorageEngine {
     const selectedStateDir = options.stateDir ?? STATE_DIR;
     this.stateRoot = path.join(this.projectRoot, selectedStateDir);
     this.lockTimeoutMs = options.lockTimeoutMs ?? 3000;
-    this.lockStaleMs = options.lockStaleMs ?? 30000;
     this.lockRetryIntervalMs = options.lockRetryIntervalMs ?? 15;
 
     if (!this.stateRoot.startsWith(`${this.projectRoot}${path.sep}`)) {
@@ -154,7 +142,7 @@ export class StorageEngine {
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         try {
-          await mkdir(current);
+          await mkdir(current, { mode: 0o700 });
         } catch (mkdirError) {
           if ((mkdirError as NodeJS.ErrnoException).code !== 'EEXIST') throw mkdirError;
         }
@@ -275,30 +263,26 @@ export class StorageEngine {
   }
 
   private async backupCorruptFile(targetPath: string, raw: string): Promise<string | undefined> {
-    try {
-      const backupDir = path.join(this.stateRoot, BACKUP_DIR_NAME);
-      await this.ensureSafeDirectory(backupDir);
+    const backupDir = path.join(this.stateRoot, BACKUP_DIR_NAME);
+    await this.ensureSafeDirectory(backupDir);
 
-      const relToState = path
-        .relative(this.stateRoot, targetPath)
-        .replaceAll(path.sep, '__')
-        .replaceAll(':', '_')
-        .replaceAll('..', '_');
-      const digest = createHash('sha256').update(raw).digest('hex').slice(0, 12);
-      const existing = (await readdir(backupDir)).filter(
-        (name) => name.startsWith(`${relToState}.`) && name.endsWith(`.${digest}.bak`),
-      );
-      if (existing.length > 0 && existing[0]) {
-        return this.relativePath(path.join(backupDir, existing[0]));
-      }
-
-      const timestamp = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-');
-      const backupPath = path.join(backupDir, `${relToState}.${timestamp}.${digest}.bak`);
-      await this.writeTextAtomic(backupPath, raw);
-      return this.relativePath(backupPath);
-    } catch {
-      return undefined;
+    const relToState = path
+      .relative(this.stateRoot, targetPath)
+      .replaceAll(path.sep, '__')
+      .replaceAll(':', '_')
+      .replaceAll('..', '_');
+    const digest = createHash('sha256').update(raw).digest('hex').slice(0, 12);
+    const existing = (await readdir(backupDir)).filter(
+      (name) => name.startsWith(`${relToState}.`) && name.endsWith(`.${digest}.bak`),
+    );
+    if (existing.length > 0 && existing[0]) {
+      return this.relativePath(path.join(backupDir, existing[0]));
     }
+
+    const timestamp = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-');
+    const backupPath = path.join(backupDir, `${relToState}.${timestamp}.${digest}.bak`);
+    await this.writeTextAtomic(backupPath, raw);
+    return this.relativePath(backupPath);
   }
 
   async readJson<T>(targetPath: string, schema: { parse: (value: unknown) => T }): Promise<T> {
@@ -308,10 +292,16 @@ export class StorageEngine {
     } catch (error) {
       if (error instanceof SyntaxError || (error && typeof error === 'object' && 'issues' in error)) {
         const relFile = this.relativePath(targetPath);
-        const backupPath = await this.backupCorruptFile(targetPath, raw);
+        let backupPath: string | undefined;
+        let backupWarning = '';
+        try {
+          backupPath = await this.backupCorruptFile(targetPath, raw);
+        } catch {
+          backupWarning = ' A backup could not be created; the original file was left unchanged.';
+        }
         const recoveryHint = backupPath
           ? `Backup saved at ${backupPath}. Run 'agent-guard doctor' to inspect.`
-          : "Run 'agent-guard doctor' to inspect.";
+          : `Run 'agent-guard doctor' to inspect.${backupWarning}`;
         throw new CorruptStateError(`Project state is invalid: ${relFile}. ${recoveryHint}`, relFile, backupPath);
       }
       throw error;
@@ -413,12 +403,9 @@ export class StorageEngine {
             );
           }
 
-          const isStale = await this.tryClearStaleLock(lockPath);
-          if (isStale) continue;
-
           if (Date.now() >= deadline) {
             throw new GuardrailError(
-              'Timed out waiting for another AgentGuardrail write operation to finish.',
+              'Timed out waiting for another AgentGuardrail write operation to finish. Inspect the lock owner before manually removing .agentguardrail/.write.lock.',
               'LOCK_TIMEOUT',
             );
           }
@@ -437,36 +424,13 @@ export class StorageEngine {
           }
         }
       } catch {
-        // Best-effort release; stale cleanup handles orphaned locks.
+        // Best-effort release. Orphaned locks require explicit operator inspection.
       }
       if (inProcessQueues.get(queueKey) === currentQueue) {
         inProcessQueues.delete(queueKey);
       }
       releaseQueue();
     }
-  }
-
-  private async tryClearStaleLock(lockPath: string): Promise<boolean> {
-    try {
-      const info = await stat(lockPath);
-      const raw = await readFile(lockPath, 'utf8');
-      let parsed: Partial<LockPayload> | null = null;
-      try {
-        parsed = JSON.parse(raw) as Partial<LockPayload>;
-      } catch {
-        // Corrupt or partially written lock older than stale threshold can be cleared.
-      }
-
-      const ageMs = Date.now() - info.mtimeMs;
-      const deadOwner = parsed?.pid !== undefined && parsed.pid !== process.pid && !isProcessAlive(parsed.pid);
-      if (ageMs > this.lockStaleMs || deadOwner) {
-        await rm(lockPath, { force: true });
-        return true;
-      }
-    } catch {
-      return true;
-    }
-    return false;
   }
 
   async withIdempotency<T>(scope: string, key: string | undefined, operation: () => Promise<T>): Promise<T> {
@@ -482,11 +446,14 @@ export class StorageEngine {
       const storePath = this.stateFile(IDEMPOTENCY_FILE_NAME);
       let entries: Record<string, unknown> = {};
       try {
-        const raw = await this.readUtf8NoFollow(storePath);
-        const parsed = JSON.parse(raw) as unknown;
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          entries = parsed as Record<string, unknown>;
-        }
+        entries = await this.readJson(storePath, {
+          parse(value) {
+            if (!value || typeof value !== 'object' || Array.isArray(value)) {
+              throw new SyntaxError('Idempotency state must be a JSON object.');
+            }
+            return value as Record<string, unknown>;
+          },
+        });
       } catch (error) {
         if (!(error instanceof NotInitializedError)) {
           throw error;

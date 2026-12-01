@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Filesystem lock recovery and corruption handling**:
+  - Existing `.write.lock` files are no longer reclaimed automatically based on lock age or PID liveness. A timed-out writer must inspect the lock owner and perform manual recovery only after verifying that the owner is no longer active.
+  - `StorageOptions.lockStaleMs` remains accepted for source compatibility but is deprecated and has no effect. Applications that relied on automatic stale-lock recovery must update their operational recovery procedure.
+  - Corrupt JSON and structurally invalid idempotency state are preserved; AgentGuardrail attempts a backup and reports when backup creation fails rather than silently continuing.
+  - New state directories and files request owner-only POSIX permissions where supported. Atomic rename does not promise crash durability, and path-based checks do not eliminate all same-user TOCTOU races.
+
 ### Added
 - **Deterministic Anti-Slop Audit, Strict Hooks & `--with-hooks` Setup**:
   - Added `AuditService` (`agent-guard audit`, `guardrail_read target="audit"`) to scan code comments and docs offline for decorative banners, comment emoji, redundant end markers, vague TODOs, AI buzzwords, and unfinished placeholder text.

@@ -20,7 +20,7 @@ pnpm verify:release
 - Scope approval and rejection without human confirmation (`store.test.ts`, `cli.test.ts`, `stdio.test.ts`).
 - Required acceptance criteria and verification evidence provenance gate (`store.test.ts`, `cli.test.ts`, `stdio.test.ts`).
 - Optimistic revision checks (`REVISION_CONFLICT`), append-only decision supersession, and idempotency keys (`phase1.test.ts`, `stdio.test.ts`).
-- In-process mutex serialization, cross-process `.write.lock` contention, and stale lock recovery (`phase1.test.ts`).
+- In-process mutex serialization, cross-process `.write.lock` contention, and safe manual recovery semantics: existing locks are never auto-reclaimed, even when old or associated with a dead PID (`phase1.test.ts`).
 - Interactive & scripted CLI workflow + exit codes `0/1/2/3/4` (`packages/cli/tests/cli.test.ts`).
 - End-to-end MCP stdio protocol flow across all 6 consolidated tools, 4 `guardrail://` resources, 3 prompts, and all 5 platform adapter configs (`packages/mcp-server/tests/stdio.test.ts`).
 - Canonical skill & hook script sync, selective core vs optional Anti-Slop skill installation, cross-host overlap warnings, dry-run/backup skill installation, advisory and strict lifecycle hook enforcement (`hooks/guardrail-hook.mjs`), adapter JSON validity, security grep checks, and `pnpm pack` tarball checks (`scripts/release.test.ts`, `scripts/verify-release-readiness.mjs`).
@@ -35,3 +35,9 @@ pnpm verify:release
 - [x] Linux, macOS, and Windows CI green on GitHub Actions.
 - [ ] Publish v0.1.0 packages to npm (`NPM_TOKEN` or manual `npm login`) & tag release.
 - [ ] Live interactive verification inside each target host session.
+
+## Storage compatibility note
+
+`StorageOptions.lockStaleMs` remains in the public TypeScript interface so existing callers continue to compile, but it is deprecated and intentionally ignored. Existing lockfiles are never removed automatically, regardless of age or recorded PID. A timeout requires an operator to inspect `.agentguardrail/.write.lock`, verify that the recorded owner is no longer active, and remove the file manually. This is an operational behavior change for deployments that previously depended on automatic stale-lock reclamation.
+
+This policy favors avoiding deletion of a live writer's lock over automatic recovery from an orphaned lock. It does not make path-based filesystem operations race-free against a hostile process running under the same OS account.
