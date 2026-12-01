@@ -444,11 +444,14 @@ export class StorageEngine {
       const storePath = this.stateFile(IDEMPOTENCY_FILE_NAME);
       let entries: Record<string, unknown> = {};
       try {
-        const raw = await this.readUtf8NoFollow(storePath);
-        const parsed = JSON.parse(raw) as unknown;
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          entries = parsed as Record<string, unknown>;
-        }
+        entries = await this.readJson(storePath, {
+          parse(value) {
+            if (!value || typeof value !== 'object' || Array.isArray(value)) {
+              throw new SyntaxError('Idempotency state must be a JSON object.');
+            }
+            return value as Record<string, unknown>;
+          },
+        });
       } catch (error) {
         if (!(error instanceof NotInitializedError)) {
           throw error;
