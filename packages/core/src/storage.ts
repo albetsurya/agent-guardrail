@@ -284,8 +284,6 @@ export class StorageEngine {
       const backupPath = path.join(backupDir, `${relToState}.${timestamp}.${digest}.bak`);
       await this.writeTextAtomic(backupPath, raw);
       return this.relativePath(backupPath);
-    } catch {
-      return undefined;
     }
   }
 
@@ -296,10 +294,16 @@ export class StorageEngine {
     } catch (error) {
       if (error instanceof SyntaxError || (error && typeof error === 'object' && 'issues' in error)) {
         const relFile = this.relativePath(targetPath);
-        const backupPath = await this.backupCorruptFile(targetPath, raw);
+        let backupPath: string | undefined;
+        let backupWarning = '';
+        try {
+          backupPath = await this.backupCorruptFile(targetPath, raw);
+        } catch {
+          backupWarning = ' A backup could not be created; the original file was left unchanged.';
+        }
         const recoveryHint = backupPath
           ? `Backup saved at ${backupPath}. Run 'agent-guard doctor' to inspect.`
-          : "Run 'agent-guard doctor' to inspect.";
+          : `Run 'agent-guard doctor' to inspect.${backupWarning}`;
         throw new CorruptStateError(`Project state is invalid: ${relFile}. ${recoveryHint}`, relFile, backupPath);
       }
       throw error;
