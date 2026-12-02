@@ -306,7 +306,7 @@ export function createServer(): McpServer {
         const s = store();
         switch (action) {
           case 'create_milestone':
-            return s.withIdempotency('create_milestone', idempotency_key, () =>
+            return s.withIdempotency('create_milestone', idempotency_key, args, () =>
               s.createMilestone({
                 title: requireField(args.title, 'title', action),
                 outcome: requireField(args.outcome, 'outcome', action),
@@ -316,7 +316,7 @@ export function createServer(): McpServer {
               }),
             );
           case 'create_task':
-            return s.withIdempotency('create_task', idempotency_key, () =>
+            return s.withIdempotency('create_task', idempotency_key, args, () =>
               s.createTask({
                 title: requireField(args.title, 'title', action),
                 objective: requireField(args.objective, 'objective', action),
@@ -400,7 +400,7 @@ export function createServer(): McpServer {
         const s = store();
         switch (action) {
           case 'check_alignment':
-            return s.withIdempotency('record_alignment_check', idempotency_key, () =>
+            return s.withIdempotency('record_alignment_check', idempotency_key, args, () =>
               s.recordAlignmentCheck({
                 requestSummary: requireField(args.request_summary, 'request_summary', action),
                 status: requireField(args.status, 'status', action),
@@ -410,7 +410,7 @@ export function createServer(): McpServer {
               }),
             );
           case 'propose_change':
-            return s.withIdempotency('propose_scope_change', idempotency_key, () =>
+            return s.withIdempotency('propose_scope_change', idempotency_key, args, () =>
               s.proposeScopeChange(
                 requireField(args.title, 'title', action),
                 requireField(args.reason, 'reason', action),
@@ -421,7 +421,7 @@ export function createServer(): McpServer {
           case 'decide_change':
             return rejectMcpHumanApproval(action);
           case 'record_decision':
-            return s.withIdempotency('record_decision', idempotency_key, () =>
+            return s.withIdempotency('record_decision', idempotency_key, args, () =>
               s.recordDecision({
                 title: requireField(args.title, 'title', action),
                 context: requireField(args.context, 'context', action),
@@ -464,7 +464,7 @@ export function createServer(): McpServer {
         const s = store();
         switch (action) {
           case 'record_verification':
-            return s.withIdempotency('record_verification', idempotency_key, () =>
+            return s.withIdempotency('record_verification', idempotency_key, { task_id, ...args }, () =>
               s.recordVerification(
                 task_id,
                 requireField(args.method, 'method', action),
@@ -508,7 +508,7 @@ export function createServer(): McpServer {
     },
     async ({ summary, next_action, completed, blockers, files_changed, checks, idempotency_key }) =>
       run(() =>
-        store().withIdempotency('create_session_handoff', idempotency_key, () =>
+        store().withIdempotency('create_session_handoff', idempotency_key, { summary, next_action, completed, blockers, files_changed, checks }, () =>
           store().createHandoff({
             summary,
             nextAction: next_action,
