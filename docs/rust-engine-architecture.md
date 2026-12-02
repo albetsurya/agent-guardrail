@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Step 7 platform package implementation in progress; CI validation pending  
+**Status:** Step 7 platform package implementation complete; CI validation and 0.1.4 publication pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -186,5 +186,7 @@ The first Core integration is limited to scope proposal creation and approved sc
 
 ## 11. Release-candidate verification status
 
-- Step 7 CI results are pending for Linux x64 GNU, Windows x64 MSVC, macOS x64, and macOS arm64. Do not mark any new target as validated until its workflow run passes native build, load smoke, and npm pack checks.
-- The Windows workflow intentionally skips the tar-based release pack verifier; native build and load smoke remain required.
+- Linux x64 GNU: native build, NAPI smoke, and release tarball checks passed on the latest full validation run.
+- Windows x64 MSVC: native build, NAPI smoke, and test suite passed; tar-based release pack verification is intentionally skipped on Windows.
+- macOS x64 and arm64: validation is configured in the macOS workflow; the latest matrix run is still queued/pending.
+- The package manifests are versioned 0.1.4 because the published MCP server already has a 0.1.3 release. Do not publish 0.1.4 until every platform target is validated.
