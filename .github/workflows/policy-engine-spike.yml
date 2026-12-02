@@ -26,6 +26,11 @@ on:
         required: false
         type: number
         default: 10
+      scale_iterations:
+        description: "Evaluations per scale-workload sample"
+        required: false
+        type: number
+        default: 10000
 
 concurrency:
   group: policy-engine-spike-${{ github.head_ref || github.ref }}
@@ -86,15 +91,7 @@ jobs:
 
       - name: Validate and compile scale Rego workloads
         working-directory: experiments/policy-engine-comparison
-        shell: bash
-        run: |
-          for size in 10 100 1000; do
-            workload="build/scale-workloads/$size"
-            opa check --strict "$workload/policy.rego"
-            opa build -t wasm -e agentguardrail/authz/decision -o "$workload/bundle.tar.gz" "$workload/policy.rego"
-            tar -xzf "$workload/bundle.tar.gz" -C "$workload"
-            test -s "$workload/policy.wasm"
-          done
+        run: python3 scripts/compile_scale_workloads.py --workload-dir build/scale-workloads
 
       - name: Compare Cedar and OPA-Wasm decisions
         working-directory: experiments/policy-engine-comparison
@@ -116,12 +113,14 @@ jobs:
           RUSTC_VERSION: ${{ steps.rust-version.outputs.version }}
           OPA_VERSION: ${{ steps.opa-version.outputs.version }}
           CARGO_LOCK_SHA256: ${{ steps.cargo-lock.outputs.sha256 }}
-        run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations }}" --repetitions "${{ inputs.repetitions }}"
+        run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations }}" --repetitions "${{ inputs.repetitions }}" --scale-benchmark --scale-dir build/scale-workloads --scale-iterations "${{ inputs.scale_iterations }}"
 
       - name: Upload benchmark results
         if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
         uses: actions/upload-artifact@v4
         with:
           name: policy-engine-benchmark-results
-          path: experiments/policy-engine-comparison/build/benchmark-results.json
+          path: |
+            experiments/policy-engine-comparison/build/benchmark-results.json
+            experiments/policy-engine-comparison/build/scale-benchmark-results.json
           if-no-files-found: error
