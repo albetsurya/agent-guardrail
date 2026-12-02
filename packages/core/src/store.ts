@@ -80,16 +80,16 @@ export class ProjectStore {
     return this.projects.saveBrief(fields, expectedRevision);
   }
 
-  approveBrief(userConfirmed: boolean, expectedRevision?: number): Promise<Brief> {
-    return this.projects.approveBrief(userConfirmed, expectedRevision);
+  approveBrief(expectedRevision?: number): Promise<Brief> {
+    return this.projects.approveBrief(expectedRevision);
   }
 
   saveScope(inScope: string[], nonGoals: string[], deferred: string[] = [], expectedVersion?: number): Promise<Scope> {
     return this.projects.saveScope(inScope, nonGoals, deferred, expectedVersion);
   }
 
-  approveScope(userConfirmed: boolean, expectedVersion?: number): Promise<Scope> {
-    return this.projects.approveScope(userConfirmed, expectedVersion);
+  approveScope(expectedVersion?: number): Promise<Scope> {
+    return this.projects.approveScope(expectedVersion);
   }
 
   createMilestone(input: CreateMilestoneInput): Promise<Milestone> {
@@ -182,11 +182,10 @@ export class ProjectStore {
   decideScopeChange(
     proposalId: string,
     decision: 'approved' | 'rejected' | 'deferred',
-    userConfirmed: boolean,
     note = '',
     expectedRevision?: number,
   ): Promise<ScopeProposal> {
-    return this.alignment.decideScopeChange(proposalId, decision, userConfirmed, note, expectedRevision);
+    return this.alignment.decideScopeChange(proposalId, decision, note, expectedRevision);
   }
 
   recordAlignmentCheck(
