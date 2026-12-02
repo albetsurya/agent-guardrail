@@ -1,5 +1,6 @@
 import { lstat, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { requireCoreTerminalApproval } from '../approval.js';
 import {
   ApprovalRequiredError,
   CorruptStateError,
@@ -26,7 +27,6 @@ import {
   utcNow,
   VerificationSchema,
 } from '../models.js';
-import { requireCoreTerminalApproval } from '../approval.js';
 import { BACKUP_DIR_NAME, COLLECTIONS, IDEMPOTENCY_FILE_NAME, LOCK_FILE_NAME, type StorageEngine } from '../storage.js';
 
 export type BriefEditableFields = Partial<
