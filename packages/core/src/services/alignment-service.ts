@@ -56,9 +56,7 @@ export class AlignmentService {
         throw new GuardrailError('Only pending proposals can be decided.', 'INVALID_STATE');
       }
       const currentScope =
-        decision === 'approved'
-          ? await this.storage.readJson(this.storage.stateFile('scope.json'), ScopeSchema)
-          : null;
+        decision === 'approved' ? await this.storage.readJson(this.storage.stateFile('scope.json'), ScopeSchema) : null;
       if (decision === 'approved' && currentScope?.status !== 'approved') {
         throw new GuardrailError(
           'Scope changes can only be applied after the baseline scope has been approved.',
