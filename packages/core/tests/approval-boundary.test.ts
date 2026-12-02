@@ -43,7 +43,17 @@ describe('Core approval boundary', () => {
     const scopeRaw = await readFile(path.join(store.stateRoot, 'scope.json'), 'utf8');
     expect(JSON.parse(scopeRaw).in_scope).toEqual(['Core guardrails']);
 
-    // Model persisted human-approved state, then verify a non-interactive caller cannot erase it.
+    // Approved brief content cannot be silently edited or downgraded through a write API.
+    const briefRaw = await readFile(path.join(store.stateRoot, 'brief.json'), 'utf8');
+    const approvedBrief = { ...JSON.parse(briefRaw), status: 'approved', revision: brief.revision + 1 };
+    await writeFile(path.join(store.stateRoot, 'brief.json'), JSON.stringify(approvedBrief), 'utf8');
+    await expect(store.saveBrief({ outcome: 'Agent changed the approved outcome' })).rejects.toBeInstanceOf(
+      ApprovalRequiredError,
+    );
+    expect((await store.brief()).outcome).toBe('Ship a safe feature');
+    expect((await store.brief()).status).toBe('approved');
+
+    // Model persisted human-approved scope, then verify a non-interactive caller cannot erase it.
     const approvedScope = { ...JSON.parse(scopeRaw), status: 'approved', version: scope.version + 1 };
     await writeFile(path.join(store.stateRoot, 'scope.json'), JSON.stringify(approvedScope), 'utf8');
     await expect(store.initialize('Replacement project', true)).rejects.toBeInstanceOf(ApprovalRequiredError);
