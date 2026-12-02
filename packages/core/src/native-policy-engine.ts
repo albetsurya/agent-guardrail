@@ -1,5 +1,27 @@
-import { loadNativeEngine, type NativePolicyModule } from '@agent-guardrail/native';
+import { createRequire } from 'node:module';
 import { GuardrailError } from './errors.js';
+
+const require = createRequire(import.meta.url);
+
+interface NativePolicyModule {
+  evaluatePolicy(requestJson: string): string;
+  nativeEngineInfo(): string;
+}
+
+function loadNativeEngine(): NativePolicyModule {
+  try {
+    const loader = require('../../native/index.js') as {
+      loadNativeEngine: () => NativePolicyModule;
+    };
+    return loader.loadNativeEngine();
+  } catch (error) {
+    if (error instanceof GuardrailError) throw error;
+    const detail = error instanceof Error ? error.message : 'Native package or binary is unavailable.';
+    const unavailable = new Error(detail);
+    Object.assign(unavailable, { code: 'NATIVE_ENGINE_UNAVAILABLE' });
+    throw unavailable;
+  }
+}
 
 export type NativePolicyOperation = 'evaluate_action' | 'propose_scope_change' | 'apply_scope_change';
 export type NativeScopeStatus = 'draft' | 'approved';
