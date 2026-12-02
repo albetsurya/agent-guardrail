@@ -122,7 +122,7 @@ export async function runInteractiveKickoff(
       if (input.isTTY) {
         const approveBriefAns = (await prompter.ask('\nApprove this project brief now? [y/N]: ')).trim().toLowerCase();
         if (approveBriefAns === 'y' || approveBriefAns === 'yes') {
-          finalBrief = await store.approveBrief(true);
+          finalBrief = await store.approveBrief();
         }
       } else {
         output.write('Brief approval skipped: explicit approval requires an interactive terminal (TTY).\n');
@@ -135,7 +135,7 @@ export async function runInteractiveKickoff(
           .trim()
           .toLowerCase();
         if (approveScopeAns === 'y' || approveScopeAns === 'yes') {
-          finalScope = await store.approveScope(true);
+          finalScope = await store.approveScope();
         }
       } else {
         output.write('Scope approval skipped: explicit approval requires an interactive terminal (TTY).\n');
