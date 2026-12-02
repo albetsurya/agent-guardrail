@@ -1,0 +1,46 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ApprovalRequiredError, ProjectStore } from '../src/index.js';
+
+describe('Core approval boundary', () => {
+  let root: string | undefined;
+
+  afterEach(async () => {
+    if (root) await rm(root, { recursive: true, force: true });
+    root = undefined;
+  });
+
+  it('fails closed for brief, scope, and proposal decisions without a process-owned TTY', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'agent-guardrail-approval-'));
+    const store = new ProjectStore(root);
+    await store.initialize('Approval boundary fixture');
+
+    const brief = await store.saveBrief({
+      outcome: 'Ship a safe feature',
+      target_user: 'Developers',
+      problem: 'Untrusted agents can expand scope',
+    });
+    const scope = await store.saveScope(['Core guardrails'], ['Social feed']);
+    const proposal = await store.proposeScopeChange(
+      'Add social feed',
+      'Requested by an agent',
+      'Expands product scope',
+      ['Social feed'],
+    );
+
+    await expect(store.approveBrief(brief.revision)).rejects.toBeInstanceOf(ApprovalRequiredError);
+    await expect(store.approveScope(scope.version)).rejects.toBeInstanceOf(ApprovalRequiredError);
+    await expect(
+      store.decideScopeChange(proposal.id, 'approved', 'Agent requested approval', proposal.revision),
+    ).rejects.toBeInstanceOf(ApprovalRequiredError);
+
+    expect((await store.brief()).status).toBe('draft');
+    expect((await store.scope()).status).toBe('draft');
+    expect((await store.listProposals())[0]?.status).toBe('pending_approval');
+
+    const scopeRaw = await readFile(path.join(root, '.agent-guardrail', 'scope.json'), 'utf8');
+    expect(JSON.parse(scopeRaw).in_scope).toEqual(['Core guardrails']);
+  });
+});
