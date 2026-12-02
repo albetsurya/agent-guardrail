@@ -3,13 +3,24 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const { policyEngineFactory } = vi.hoisted(() => ({
+  policyEngineFactory: vi.fn(),
+}));
+
+vi.mock('../native-policy-engine.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../native-policy-engine.js')>();
+  return {
+    ...actual,
+    createNativePolicyEngine: () => policyEngineFactory(),
+  };
+});
+
 vi.mock('../approval.js', () => ({
   requireCoreTerminalApproval: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { requireCoreTerminalApproval } from '../approval.js';
 import { GuardrailError, ProjectStore } from '../index.js';
-import { AlignmentService } from './alignment-service.js';
 import type { NativePolicyRequest, NativePolicyResponse, PolicyEnginePort } from '../native-policy-engine.js';
 
 function engineWith(
@@ -44,6 +55,7 @@ describe('AlignmentService Rust policy integration', () => {
   afterEach(async () => {
     vi.mocked(requireCoreTerminalApproval).mockReset();
     vi.mocked(requireCoreTerminalApproval).mockResolvedValue(undefined);
+    policyEngineFactory.mockReset();
     await rm(root, { recursive: true, force: true });
   });
 
@@ -51,15 +63,15 @@ describe('AlignmentService Rust policy integration', () => {
     await store.saveScope(['Authentication'], ['Payments']);
     const baseline = await store.approveScope();
     const policy = engineWith(allowed);
-    const alignment = new AlignmentService(store.storage, policy);
+    policyEngineFactory.mockReturnValue(policy);
 
-    const proposal = await alignment.proposeScopeChange(
+    const proposal = await store.proposeScopeChange(
       'Add reporting',
       'Reporting was not in the approved MVP.',
       'Adds a reporting surface.',
       ['Reporting dashboard'],
     );
-    const approved = await alignment.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision);
+    const approved = await store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision);
 
     expect(approved.status).toBe('approved');
     expect(policy.evaluate).toHaveBeenCalledTimes(2);
@@ -113,13 +125,13 @@ describe('AlignmentService Rust policy integration', () => {
           }
         : allowed(request),
     );
-    const alignment = new AlignmentService(store.storage, policy);
-    const proposal = await alignment.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
+    policyEngineFactory.mockReturnValue(policy);
+    const proposal = await store.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
 
-    await expect(alignment.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
+    await expect(store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
       code: 'INVALID_STATE',
     });
-    expect(await alignment.listProposals('pending_approval')).toHaveLength(1);
+    expect(await store.listProposals('pending_approval')).toHaveLength(1);
     expect(await store.scope()).toMatchObject({ in_scope: ['Authentication'] });
   });
 
@@ -131,13 +143,13 @@ describe('AlignmentService Rust policy integration', () => {
         ? { ...allowed(request), scope_version: request.scope_version + 1 }
         : allowed(request),
     );
-    const alignment = new AlignmentService(store.storage, policy);
-    const proposal = await alignment.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
+    policyEngineFactory.mockReturnValue(policy);
+    const proposal = await store.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
 
-    await expect(alignment.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
+    await expect(store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
       code: 'NATIVE_ENGINE_ERROR',
     });
-    expect(await alignment.listProposals('pending_approval')).toHaveLength(1);
+    expect(await store.listProposals('pending_approval')).toHaveLength(1);
     expect(await store.scope()).toMatchObject({ in_scope: ['Authentication'] });
   });
 
@@ -145,15 +157,15 @@ describe('AlignmentService Rust policy integration', () => {
     await store.saveScope(['Authentication'], ['Payments']);
     await store.approveScope();
     const policy = engineWith(allowed);
-    const alignment = new AlignmentService(store.storage, policy);
-    const proposal = await alignment.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
+    policyEngineFactory.mockReturnValue(policy);
+    const proposal = await store.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
     vi.mocked(requireCoreTerminalApproval).mockRejectedValueOnce(new GuardrailError('Approval denied', 'APPROVAL_REQUIRED'));
 
-    await expect(alignment.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
+    await expect(store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
       code: 'APPROVAL_REQUIRED',
     });
     expect(policy.evaluate).toHaveBeenCalledTimes(1);
-    expect(await alignment.listProposals('pending_approval')).toHaveLength(1);
+    expect(await store.listProposals('pending_approval')).toHaveLength(1);
     expect(await store.scope()).toMatchObject({ in_scope: ['Authentication'] });
   });
 });
