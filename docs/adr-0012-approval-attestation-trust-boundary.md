@@ -112,10 +112,10 @@ An in-process Core operation that reads from the actual process TTY is a workflo
 The first Core API hardening slice is implemented on branch `feat/core-owned-approval-boundary`:
 
 - Public `ProjectStore` approval methods no longer accept `userConfirmed` booleans.
-- Brief and scope approval, plus scope-proposal decisions, call a Core-internal terminal confirmation function.
+- Brief and scope approval, plus scope-proposal decisions, acquire the storage write lock before reading the target state and requesting confirmation. The prompt displays the exact current revision and relevant content; the mutation completes under the same lock, preventing cooperating writers from changing the approved state between confirmation and commit.
 - The confirmation function reads process-owned `stdin`/`stdout`, requires both streams to be TTYs, and fails closed otherwise.
-- The CLI delegates confirmation to Core rather than passing `true` as an authorization claim.
-- Core service tests mock the internal prompt boundary to test state transitions; the prompt itself remains unexported from the package root.
+- The CLI delegates confirmation to Core rather than passing `true` or issuing a duplicate prompt.
+- Core domain tests mock the internal prompt boundary for state-transition and stale-revision cases. A separate integration regression test verifies that non-TTY callers cannot approve a brief, scope, or scope proposal and that canonical state remains unchanged.
 
 This closes the specific caller-controlled boolean path. It does not provide cryptographic proof of human identity, defend against malicious code executing in the same process, or solve multi-user remote approval. Those remain explicit limitations and future work. The branch is awaiting CI and review; no PR has been merged.
 
