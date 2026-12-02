@@ -1,7 +1,6 @@
 name: macOS Compatibility
 
 on:
-  push:
   pull_request:
   workflow_dispatch:
   schedule:
