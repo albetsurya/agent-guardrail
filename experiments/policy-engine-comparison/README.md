@@ -16,18 +16,18 @@ This is a technology spike, not production authorization code. It does not imple
 From this directory:
 
 ```sh
-opa build -t wasm -e agentguardrail/authz/decision -o build/agentguardrail.tar.gz policies/agentguardrail.rego
 mkdir -p build
+opa build -t wasm -e agentguardrail/authz/decision -o build/agentguardrail.tar.gz policies/agentguardrail.rego
 tar -xzf build/agentguardrail.tar.gz -C build
 cargo run --release -- build/policy.wasm
 ```
 
-OPA bundles normally place the Wasm module at `/policy.wasm`; if the installed OPA version extracts it under a different path, pass that path as the first argument to the binary.
+OPA bundles normally place the Wasm module at `policy.wasm`; if the installed OPA version extracts it under a different path, pass that path as the first argument to the binary.
 
 The runner evaluates the same four cases in both engines:
 1. registered agent and target resource -> ALLOW;
 2. unknown agent -> DENY;
-3. explicitly revoked agent -> DENY;
+3. agent matching both a permit and an explicit forbid -> DENY;
 4. wrong target resource -> DENY.
 
 The process exits non-zero if either engine disagrees with the expected outcome or with the other engine.
@@ -36,7 +36,7 @@ The process exits non-zero if either engine disagrees with the expected outcome 
 
 It can compare:
 - basic policy expressiveness for principal/action/resource;
-- default-deny and explicit-deny behavior;
+- default-deny and explicit-deny-overrides-permit behavior;
 - Rust embedding and developer ergonomics;
 - coarse end-to-end evaluation latency in a later benchmark harness.
 
