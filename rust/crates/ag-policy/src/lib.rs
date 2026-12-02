@@ -70,17 +70,6 @@ pub fn evaluate(request: &EvaluationRequest) -> EvaluationResponse {
 }
 
 fn evaluate_proposal(request: &EvaluationRequest) -> EvaluationResponse {
-    if request.proposed_delta.is_empty() {
-        return response(
-            EvaluationOutcome::Invalid,
-            ReasonCode::InvalidInput,
-            "scope.proposal.delta_required",
-            false,
-            request.scope_version,
-            None,
-        );
-    }
-
     response(
         EvaluationOutcome::Allow,
         ReasonCode::Allowed,
@@ -336,12 +325,12 @@ mod tests {
     }
 
     #[test]
-    fn empty_scope_delta_is_invalid() {
+    fn empty_scope_delta_remains_valid_for_proposal_compatibility() {
         let mut input = request(PolicyOperation::ProposeScopeChange);
         input.proposed_delta.clear();
         let result = evaluate(&input);
-        assert_eq!(result.outcome, EvaluationOutcome::Invalid);
-        assert_eq!(result.reason_code, ReasonCode::InvalidInput);
+        assert_eq!(result.outcome, EvaluationOutcome::Allow);
+        assert_eq!(result.reason_code, ReasonCode::Allowed);
     }
 
     #[test]
