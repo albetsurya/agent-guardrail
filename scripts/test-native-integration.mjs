@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { loadNativeEngine } from '../packages/native/index.js';
+import { createNativePolicyEngine } from '../packages/core/dist/native-policy-engine.js';
 
 const native = loadNativeEngine();
 const info = JSON.parse(native.nativeEngineInfo());
