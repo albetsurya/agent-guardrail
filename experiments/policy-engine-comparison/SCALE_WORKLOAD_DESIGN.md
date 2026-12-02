@@ -1,6 +1,6 @@
 # Deterministic Policy-Scale Workload Design
 
-**Status:** Generator and correctness gate implemented; 21 scale decisions passed in CI on 2026-12-02. Opt-in scale benchmark has been added but has not yet been executed.  
+**Status:** Generator, correctness gate, and scale benchmark implemented. The PR scale benchmark completed successfully on 2026-12-02; all 21 scale decisions passed before timing. 
 **Purpose:** Define a semantically equivalent policy-size experiment for Cedar and OPA-Wasm before adding generated workloads to the harness.
 
 ## 1. What the experiment measures
@@ -86,7 +86,7 @@ Keep the number of repetitions and evaluations per sample identical across engin
 - [x] Cedar loads a distinct generated policy set for each workload size.
 - [x] No policy engine is benchmarked against a lookup-based shortcut while the other evaluates N independent rules.
 - [x] Results are explicitly described as synthetic policy-count scaling, not production capacity.
-- [ ] Opt-in warm scale benchmark has been executed and independently reviewed.
+- [x] Opt-in warm scale benchmark executed successfully in PR CI (Run #180; results documented below). Independent review of the methodology and interpretation remains a follow-up.
 
 ## 7. Executed benchmark results (2026-12-02)
 
