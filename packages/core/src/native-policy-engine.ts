@@ -1,11 +1,7 @@
-import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { GuardrailError } from './errors.js';
 
 const require = createRequire(import.meta.url);
-const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 export const POLICY_CONTRACT_VERSION = 1;
 export const POLICY_ENGINE_VERSION = 1;
 
@@ -16,14 +12,7 @@ interface NativePolicyModule {
 
 function loadNativeEngine(): NativePolicyModule {
   try {
-    const candidates = [
-      path.resolve(moduleDirectory, './native/index.js'),
-      path.resolve(moduleDirectory, '../../native/index.js'),
-      path.resolve(moduleDirectory, '../../../packages/native/index.js'),
-    ];
-    const nativeLoaderPath = candidates.find((candidate) => existsSync(candidate));
-    if (!nativeLoaderPath) throw new Error('The @agent-guardrail/native package loader was not found.');
-    const loader = require(nativeLoaderPath) as { loadNativeEngine: () => NativePolicyModule };
+    const loader = require('@agent-guardrail/native') as { loadNativeEngine: () => NativePolicyModule };
     return loader.loadNativeEngine();
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'Native package or binary is unavailable.';
