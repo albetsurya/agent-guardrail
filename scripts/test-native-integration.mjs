@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { loadNativeEngine } from '../packages/native/index.js';
 import { createNativePolicyEngine } from '../packages/core/dist/native-policy-engine.js';
+import { loadNativeEngine } from '../packages/native/index.js';
 
 const native = loadNativeEngine();
 const info = JSON.parse(native.nativeEngineInfo());
@@ -55,4 +55,19 @@ const staleScope = evaluate({ expected_scope_version: 3 });
 assert.equal(staleScope.outcome, 'DENY');
 assert.equal(staleScope.reason_code, 'STALE_SCOPE_REVISION');
 
-process.stdout.write('NAPI native policy integration smoke test passed.\n');
+const coreEngine = createNativePolicyEngine();
+const coreResponse = coreEngine.evaluate({
+  contract_version: 1,
+  policy_version: 1,
+  operation: 'propose_scope_change',
+  scope_status: 'approved',
+  scope_version: 4,
+  expected_scope_version: 4,
+  proposal: null,
+  approval: null,
+  proposed_delta: ['Core adapter smoke test'],
+});
+assert.equal(coreResponse.outcome, 'ALLOW');
+assert.equal(coreResponse.scope_version, 4);
+
+process.stdout.write('NAPI and Core native policy integration smoke test passed.\\n');
