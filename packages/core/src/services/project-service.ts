@@ -106,12 +106,14 @@ export class ProjectService {
   }
 
   async approveBrief(expectedRevision?: number): Promise<Brief> {
-    await requireCoreTerminalApproval('Approve the current project brief?');
     return this.storage.withWriteLock(async () => {
       const current = await this.brief();
       if (expectedRevision !== undefined && current.revision !== expectedRevision) {
         throw new RevisionConflictError('brief', expectedRevision, current.revision);
       }
+      await requireCoreTerminalApproval(
+        `Approve brief revision ${current.revision}?\nOutcome: ${current.outcome}\nTarget user: ${current.target_user}\nProblem: ${current.problem}`,
+      );
       if (!current.outcome.trim() || !current.target_user.trim() || !current.problem.trim()) {
         throw new ValidationError('Brief needs an outcome, target user, and problem before approval.');
       }
@@ -156,12 +158,14 @@ export class ProjectService {
   }
 
   async approveScope(expectedVersion?: number): Promise<Scope> {
-    await requireCoreTerminalApproval('Approve the current MVP scope?');
     return this.storage.withWriteLock(async () => {
       const current = await this.scope();
       if (expectedVersion !== undefined && current.version !== expectedVersion) {
         throw new RevisionConflictError('scope', expectedVersion, current.version);
       }
+      await requireCoreTerminalApproval(
+        `Approve MVP scope version ${current.version}?\nIn scope: ${current.in_scope.join('; ')}\nNon-goals: ${current.non_goals.join('; ')}\nDeferred: ${current.deferred.join('; ')}`,
+      );
       if (current.in_scope.length === 0) {
         throw new ValidationError('Add at least one MVP scope item before approving scope.');
       }
