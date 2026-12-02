@@ -33,9 +33,9 @@ pub fn evaluate(request: &EvaluationRequest) -> EvaluationResponse {
             false,
             request.scope_version,
             request
-    .proposal
-    .as_ref()
-    .map(|proposal| proposal.proposal_id.clone()),
+                .proposal
+                .as_ref()
+                .map(|proposal| proposal.proposal_id.clone()),
         );
     }
 
@@ -48,9 +48,9 @@ pub fn evaluate(request: &EvaluationRequest) -> EvaluationResponse {
                 false,
                 request.scope_version,
                 request
-    .proposal
-    .as_ref()
-    .map(|proposal| proposal.proposal_id.clone()),
+                    .proposal
+                    .as_ref()
+                    .map(|proposal| proposal.proposal_id.clone()),
             );
         }
     }
