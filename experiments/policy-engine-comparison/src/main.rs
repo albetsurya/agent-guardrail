@@ -289,10 +289,10 @@ async fn run_benchmark(
     // Warm both engines before recording any samples.
     for case in &valid_cases {
         for _ in 0..1_000 {
-            let _ = cedar_policy_decision(cedar_policy, cedar_schema, &case.input)?;
-            let _ = opa.policy_decision(&case.input).await?;
+            std::hint::black_box(cedar_policy_decision(cedar_policy, cedar_schema, &case.input)?);
+            std::hint::black_box(opa.policy_decision(&case.input).await?);
             let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
-            let _ = opa.decision(validator, &case.input).await?;
+            std::hint::black_box(opa.decision(validator, &case.input).await?);
         }
     }
 
@@ -308,7 +308,7 @@ async fn run_benchmark(
             for repetition in 0..repetitions {
                 let start = std::time::Instant::now();
                 for _ in 0..iterations {
-                    let _ = validator.is_valid(&case.input);
+                    std::hint::black_box(validator.is_valid(&case.input));
                 }
                 schema_validation_samples.push(start.elapsed().as_nanos());
 
@@ -343,12 +343,12 @@ async fn run_benchmark(
                 if repetition % 2 == 0 {
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        let _ = cedar_decision(
+                        std::hint::black_box(cedar_decision(
                             cedar_policy,
                             cedar_schema,
                             validator,
                             &case.input,
-                        )?;
+                        )?);
                     }
                     cedar_samples.push(start.elapsed().as_nanos());
 
