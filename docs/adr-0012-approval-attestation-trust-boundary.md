@@ -121,3 +121,12 @@ The first Core API hardening slice is implemented on branch `feat/core-owned-app
 
 This closes the specific caller-controlled boolean path. It does not provide cryptographic proof of human identity, defend against malicious code executing in the same process, or solve multi-user remote approval. Those remain explicit limitations and future work. The branch is awaiting CI and review; no PR has been merged.
 
+
+
+## Adversarial validation status
+
+The follow-up approval-bypass test slice adds runtime regressions for legacy positional boolean arguments against the current Core API. Those legacy calls are interpreted as revision/note arguments and fail with revision conflicts; they cannot authorize a state transition.
+
+MCP project and scope-guard tool schemas now reject unrecognized input properties rather than silently stripping them. Regression tests submit `user_confirmed: true` against brief approval, scope approval, destructive initialization, and scope-proposal decisions and expect schema validation failure. MCP approval routes continue to fail with `APPROVAL_REQUIRED`; destructive initialization still delegates to the Core boundary.
+
+The current MCP tests cover the registered input schemas and the approval rejection function, but do not yet exercise the complete MCP JSON-RPC transport end-to-end. That remains an explicit coverage gap for a later transport-level test. CLI tests confirm that injected streams cannot impersonate the process-owned TTY; the real positive TTY interaction is not automated in CI.
