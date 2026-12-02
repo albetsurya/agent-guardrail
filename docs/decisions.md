@@ -41,3 +41,31 @@ Before the `v0.1.0` public release, the MCP adapter surface was consolidated fro
 **Status:** Accepted
 
 Adopt optional quality-filter skills (`anti-slop-code` and `anti-slop-copywriting`, adapted under MIT license from `miqdadbadjuber/anti-slop`) as opt-in canonical Agent Skills without expanding the 6-tool MCP contract, `.agentguardrail/` schema, or Node.js-only runtime (no Python helper scripts). Default project skill installation installs only the 4 core workflow skills; users opt in via `--with-antislop`, `--include-optional`, or `--skills`.
+
+## ADR-0008 — Rust-first backend and infrastructure direction
+
+**Status:** Proposed
+
+Adopt Rust as the primary implementation language for future security-sensitive backend and infrastructure components, including policy evaluation, gateway enforcement, identity/authorization primitives, controlled execution, and audit processing. Keep TypeScript for the dashboard and TypeScript SDK, and support Python as a consumer SDK if validated.
+
+This decision does **not** authorize a wholesale rewrite. Preserve working TypeScript Core behavior and contracts while migrating bounded components behind explicit interfaces. NAPI-RS may bridge the existing TypeScript application and Rust components during migration; it is not a permanent requirement for all components. Prefer a modular Rust workspace and a small number of deployable processes over premature microservices.
+
+The decision remains Proposed until the current M0–M5 integration is audited, migration boundaries and compatibility requirements are documented, and the Rust-first architecture is reviewed against product and operational needs.
+
+## ADR-0009 — Evolution toward AI agent governance infrastructure
+
+**Status:** Proposed
+
+Evaluate expanding AgentGuardrail from its current AI-coding project workflow guardrails into vendor-neutral AI agent governance and security infrastructure. The proposed product scope includes agent identity, tool access authorization, gateway enforcement, risk-aware human approval, controlled execution, audit/observability, and hybrid deployment.
+
+This is a product-direction proposal, not a claim that the current product already provides these capabilities. Do not replace the existing Product Requirements or public positioning until competitive research, threat modeling, protocol feasibility, target-customer validation, and an end-to-end protected workflow have been reviewed.
+
+Any platform MVP must prove that governed tool execution passes through an enforceable gateway, that policy decisions are distinct from execution results, and that approval cannot be forged by a caller-supplied assertion.
+
+## ADR-0010 — Security without friction
+
+**Status:** Proposed
+
+Treat usability and operational simplicity as product requirements alongside security. Prefer safe defaults, guided onboarding, risk-based rather than universal approvals, actionable errors, progressive disclosure, low operational burden, and measured latency. Do not add a security control that creates disproportionate friction without a documented threat reduction and validated user need.
+
+Initial targets (not guarantees): first successful local integration under 10 minutes; local policy evaluation p95 <= 5 ms; gateway overhead p95 <= 20 ms and p99 <= 50 ms. Validate with reproducible benchmarks and usability tests before making public claims.
