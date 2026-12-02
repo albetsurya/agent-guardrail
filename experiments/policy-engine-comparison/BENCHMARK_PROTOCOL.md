@@ -1,0 +1,110 @@
+# Policy Engine Benchmark Protocol
+
+**Status:** Proposed measurement protocol; no benchmark results exist.  
+**Applies to:** Cedar Rust authorizer vs OPA/Rego compiled to Wasm and embedded through `opa-wasm`.
+
+## 1. Questions
+
+Measure, rather than assume:
+
+1. What is the one-time initialization cost of each engine?
+2. What is warm per-request policy evaluation latency?
+3. How do latency and memory change as policy and entity/request sizes grow?
+4. What is the incremental deployment footprint?
+5. What is the effect of schema validation when it is included in the production request path?
+
+Do not use results from this fixture as production capacity claims.
+
+## 2. Fairness requirements
+
+- Pin Rust toolchain, dependency lockfile, OPA CLI, Wasmtime version, compiler profile, and benchmark source commit.
+- Run both engines on the same machine, OS image, CPU governor/power profile, and input corpus.
+- Use semantically equivalent policy cases and identical normalized request values.
+- Separate request-envelope JSON Schema validation from engine-native policy evaluation. Report both end-to-end adapter latency and policy-only latency; do not compare one engine with validation against another without it.
+- Cedar and OPA must both be initialized before warm measurements. OPA's Wasmtime engine/module/store/policy must be reused; never rebuild a runtime per request unless measuring cold initialization.
+- Keep debug logging and console output outside timed sections.
+- Avoid running the two engines concurrently; run sequentially and alternate order between repetitions to reduce thermal/order bias.
+- Do not silently drop errors, undefined results, or invalid requests from the reported corpus.
+
+## 3. Workload corpus
+
+Create versioned deterministic fixtures for:
+- simple allow;
+- explicit deny;
+- default deny;
+- delegated fixture allow and deny (labelled as untrusted fixture data);
+- tenant mismatch;
+- invalid request envelope;
+- larger policy set (e.g. 10, 100, 1,000 rules);
+- larger entity/context set where applicable.
+
+The current spike corpus is a correctness fixture, not a sufficient throughput workload. Expand it before publishing benchmark results. Each workload must include the same expected decision and a stable corpus hash.
+
+## 4. Measurements
+
+### Cold initialization
+
+Measure separately:
+- process startup to first usable policy decision;
+- policy parse/compile/load time;
+- peak resident memory during initialization;
+- Wasm module size and final executable/deployment artifact size.
+
+Run at least 30 independent process starts per engine. Report median, p95, minimum, maximum, and sample count. Do not mix cold-start samples with warm evaluation samples.
+
+### Warm evaluation
+
+After initialization and a fixed warm-up phase:
+- run at least 100,000 evaluations per workload per repetition, where feasible;
+- perform at least 10 independent repetitions;
+- randomize or alternate engine order;
+- report p50, p95, p99, mean, standard deviation, throughput, and sample count;
+- report error/invalid counts separately.
+
+Use a monotonic high-resolution clock and keep allocations/serialization treatment identical. If JSON parsing/serialization is outside the timed region, say so. If included, include it for both engines.
+
+### Memory and footprint
+
+Record:
+- process RSS after initialization;
+- peak RSS under sustained evaluation;
+- incremental RSS attributable to each engine as best-effort, clearly labelled;
+- Wasm module size, policy bundle size, and compiled executable size.
+
+Use the same process measurement tool and sampling interval for both engines. Do not infer per-request allocation from RSS alone.
+
+## 5. Environment record
+
+Every result must record:
+- CPU model, physical/logical cores, RAM;
+- OS and kernel;
+- Rust version, target triple, build profile, compiler flags;
+- Cedar crate version;
+- `opa-wasm`, Wasmtime, OPA CLI versions;
+- lockfile hash and policy corpus hash;
+- benchmark commit SHA;
+- power/thermal conditions and whether the machine was shared/virtualized.
+
+## 6. Correctness gate
+
+Before any timed run:
+- run the complete shared correctness corpus;
+- assert Cedar and OPA agree with expected outcomes;
+- fail the benchmark if an engine errors, returns undefined, or disagrees;
+- verify that both engines consume the same request contract and policy semantics.
+
+Performance results are invalid if correctness checks fail.
+
+## 7. Reporting and interpretation
+
+Publish raw samples (or a reproducible machine-readable artifact), summary statistics, commands, environment metadata, and exact commit SHA.
+
+Do not select an engine on latency alone. Include:
+- policy authoring and review ergonomics;
+- schema/type safety and diagnostics;
+- policy testing and debugging;
+- runtime/dependency footprint;
+- policy update and rollback design;
+- operational complexity and security boundary fit.
+
+A small synthetic fixture may not predict production performance. Treat differences smaller than run-to-run variance as inconclusive. No engine selection should be made until correctness parity, benchmark reproducibility, and operational trade-offs are reviewed together.
