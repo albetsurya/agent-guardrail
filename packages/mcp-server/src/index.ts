@@ -455,17 +455,8 @@ export function createServer(): McpServer {
                 args.proposed_delta,
               ),
             );
-          case 'decide_change': {
-            const decision = requireField(args.decision, 'decision', action);
-            if (decision === 'approved') return rejectMcpHumanApproval(action);
-            return s.decideScopeChange(
-              requireField(args.proposal_id, 'proposal_id', action),
-              decision,
-              false,
-              args.note,
-              args.expected_revision,
-            );
-          }
+          case 'decide_change':
+            return rejectMcpHumanApproval(action);
           case 'record_decision':
             return s.withIdempotency('record_decision', idempotency_key, () =>
               s.recordDecision({
