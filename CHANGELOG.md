@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Integrated the Rust policy evaluator through NAPI-RS into Core scope-proposal creation and approved scope-change application; Core retains human approval, locking, audit, and persistence.
+
+### Security
+- Hardened Core-owned approval boundaries and MCP idempotency request binding. Idempotency retention is bounded; it is not a permanent one-time nonce ledger.
+
+### Notes
+- Public npm packages do not yet provision the private native workspace package. Rust-enabled public distribution remains pending platform-specific native packages or an equivalent install mechanism.
+
 ## [0.1.3] - 2026-12-01
 
 ### Fixed
