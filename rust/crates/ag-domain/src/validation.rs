@@ -155,6 +155,16 @@ mod tests {
     }
 
     #[test]
+    fn rejects_apply_without_proposal() {
+        let mut input = request();
+        input.operation = PolicyOperation::ApplyScopeChange;
+        assert_eq!(
+            validate_request(&input),
+            Err(DomainValidationError::MissingProposal)
+        );
+    }
+
+    #[test]
     fn rejects_blank_delta_item() {
         let mut input = request();
         input.proposed_delta = vec!["  ".to_owned()];
@@ -171,6 +181,16 @@ mod tests {
         assert_eq!(
             validate_request(&input),
             Err(DomainValidationError::TooManyDeltaItems)
+        );
+    }
+
+    #[test]
+    fn rejects_oversized_delta_item() {
+        let mut input = request();
+        input.proposed_delta = vec!["x".repeat(MAX_DELTA_ITEM_BYTES + 1)];
+        assert_eq!(
+            validate_request(&input),
+            Err(DomainValidationError::DeltaItemTooLarge)
         );
     }
 
