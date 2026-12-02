@@ -548,7 +548,6 @@ async fn run_scale_check(
     Ok(())
 }
 
-
 async fn run_scale_benchmark(
     scale_dir: &str,
     cedar_schema: &Schema,
@@ -612,11 +611,7 @@ async fn run_scale_benchmark(
             );
 
             for _ in 0..1_000 {
-                std::hint::black_box(cedar_policy_decision(
-                    &cedar_policy,
-                    cedar_schema,
-                    input,
-                )?);
+                std::hint::black_box(cedar_policy_decision(&cedar_policy, cedar_schema, input)?);
                 std::hint::black_box(opa.policy_decision(input).await?);
             }
 
