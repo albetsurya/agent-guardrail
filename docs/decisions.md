@@ -44,7 +44,7 @@ Adopt optional quality-filter skills (`anti-slop-code` and `anti-slop-copywritin
 
 ## ADR-0008 — Rust as a pure policy-evaluation subsystem
 
-**Status:** Accepted; M1 domain foundation implemented and CI-verified (17 Rust unit tests)
+**Status:** Accepted; M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending
 
 Add a Rust workspace as an adjunct to the existing TypeScript product. Rust owns deterministic evaluation of versioned, normalized policy requests only. The existing TypeScript Core remains the application orchestrator and owner of project state, filesystem persistence, approval workflow, audit persistence, and compatibility contracts. Rust does not infer natural-language intent, execute actions, or provide a universal sandbox. See [Rust Engine PRD](rust-engine-prd.md) and [Technical Architecture](rust-engine-architecture.md).
 
