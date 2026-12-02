@@ -32,7 +32,10 @@ pub fn evaluate(request: &EvaluationRequest) -> EvaluationResponse {
             "request.invalid",
             false,
             request.scope_version,
-            request.proposal.as_ref().map(|proposal| proposal.proposal_id.clone()),
+            request
+    .proposal
+    .as_ref()
+    .map(|proposal| proposal.proposal_id.clone()),
         );
     }
 
@@ -44,7 +47,10 @@ pub fn evaluate(request: &EvaluationRequest) -> EvaluationResponse {
                 "scope.revision.stale",
                 false,
                 request.scope_version,
-                request.proposal.as_ref().map(|proposal| proposal.proposal_id.clone()),
+                request
+    .proposal
+    .as_ref()
+    .map(|proposal| proposal.proposal_id.clone()),
             );
         }
     }
