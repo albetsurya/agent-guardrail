@@ -1,4 +1,4 @@
-use anyhow::{Context as _, Result};
+use anyhow::{ensure, Context as _, Result};
 use cedar_policy::{Authorizer, Context, Decision, Entities, PolicySet, Request};
 use serde_json::{json, Value};
 use std::{env, fs};
@@ -62,7 +62,8 @@ async fn opa_decision(wasm_path: &str, case: Case) -> Result<String> {
     let mut config = wasmtime::Config::new();
     config.async_support(true);
     let engine = wasmtime::Engine::new(&config)?;
-    let wasm = tokio::fs::read(wasm_path).await
+    let wasm = tokio::fs::read(wasm_path)
+        .await
         .with_context(|| format!("read OPA Wasm module at {wasm_path}"))?;
     let module = wasmtime::Module::new(&engine, wasm)?;
     let mut store = wasmtime::Store::new(&engine, ());
@@ -75,20 +76,38 @@ async fn opa_decision(wasm_path: &str, case: Case) -> Result<String> {
         "resource": { "id": case.resource },
         "tenant": "org-demo"
     });
-    let result: Value = policy.evaluate(&mut store, "agentguardrail/authz/decision", &input).await?;
-    result.get("outcome")
+
+    // OPA's Wasm ABI returns a result set: [{ "result": <policy value> }].
+    // An undefined decision is an empty result set and must not be treated as DENY.
+    let assignments: Value = policy
+        .evaluate(&mut store, "agentguardrail/authz/decision", &input)
+        .await?;
+    let assignments = assignments
+        .as_array()
+        .context("OPA evaluation did not return a result-set array")?;
+    ensure!(
+        assignments.len() == 1,
+        "OPA evaluation returned {} assignments; expected exactly one",
+        assignments.len()
+    );
+
+    assignments[0]
+        .get("result")
+        .and_then(|value| value.get("outcome"))
         .and_then(Value::as_str)
         .map(str::to_owned)
-        .context("OPA decision did not contain a string outcome")
+        .context("OPA result did not contain a string result.outcome")
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let policy_source = fs::read_to_string("policies/agentguardrail.cedar")
         .context("read Cedar policy file")?;
-    let cedar_policy: PolicySet = policy_source.parse()
+    let cedar_policy: PolicySet = policy_source
+        .parse()
         .context("parse Cedar policy")?;
-    let wasm_path = env::args().nth(1)
+    let wasm_path = env::args()
+        .nth(1)
         .unwrap_or_else(|| "build/policy.wasm".to_owned());
 
     println!("case | expected | Cedar | OPA-Wasm");
