@@ -37,7 +37,11 @@ def main() -> None:
 
         with tarfile.open(bundle, "r:gz") as archive:
             member = next(
-                (\n                    item\n                    for item in archive.getmembers()\n                    if item.name == "policy.wasm" or item.name.endswith("/policy.wasm")\n                ),
+                (
+                    item
+                    for item in archive.getmembers()
+                    if item.name == "policy.wasm" or item.name.endswith("/policy.wasm")
+                ),
                 None,
             )
             if member is None:
