@@ -73,7 +73,7 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 - Deterministic outcomes, reason codes, and explanation keys.
 
 ### `bindings/node`
-- Small NAPI-RS boundary.
+- Small NAPI-RS boundary (Rust 1.77 minimum for the native binding; pure domain/policy crates retain Rust 1.75).
 - Convert JS input to validated Rust DTOs.
 - Convert evaluator errors/results to stable Node results.
 - Catch Rust errors; never unwind/panic across the native boundary.
