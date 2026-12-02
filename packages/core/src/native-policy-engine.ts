@@ -12,7 +12,7 @@ interface NativePolicyModule {
 
 function loadNativeEngine(): NativePolicyModule {
   try {
-    const loader = require('../../native/index.js') as {
+    const loader = require('../../packages/native/index.js') as {
       loadNativeEngine: () => NativePolicyModule;
     };
     return loader.loadNativeEngine();
