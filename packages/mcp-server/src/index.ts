@@ -253,7 +253,7 @@ export function createServer(): McpServer {
         deferred: z.array(z.string()).optional(),
         expected_revision: z.number().int().positive().optional(),
         expected_version: z.number().int().positive().optional(),
-      }),
+      }).strict(),
       annotations: PROJECT_WRITE_ANNOTATIONS,
     },
     async ({ action, ...args }) =>
@@ -430,7 +430,7 @@ export function createServer(): McpServer {
         author: z.string().optional(),
         supersedes_id: z.string().optional(),
         idempotency_key: z.string().min(1).max(128).optional(),
-      }),
+      }).strict(),
       annotations: SCOPE_WRITE_ANNOTATIONS,
     },
     async ({ action, idempotency_key, ...args }) =>
