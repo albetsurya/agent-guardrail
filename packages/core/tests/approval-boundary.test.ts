@@ -42,5 +42,10 @@ describe('Core approval boundary', () => {
 
     const scopeRaw = await readFile(path.join(store.stateRoot, 'scope.json'), 'utf8');
     expect(JSON.parse(scopeRaw).in_scope).toEqual(['Core guardrails']);
+
+    // MCP/SDK callers cannot erase approved governance state by reinitializing with overwrite=true.
+    await expect(store.initialize('Replacement project', true)).rejects.toBeInstanceOf(ApprovalRequiredError);
+    expect((await store.project()).name).toBe('Approval boundary fixture');
+    expect((await store.scope()).in_scope).toEqual(['Core guardrails']);
   });
 });
