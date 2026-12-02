@@ -191,6 +191,24 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(await store.listProposals('pending_approval')).toHaveLength(1);
   });
 
+  it('validates scope proposal deltas against the Rust policy contract limits', async () => {
+    await expect(
+      store.proposeScopeChange('Blank item', 'Invalid delta', '', ['   ']),
+    ).rejects.toThrow('Proposed scope items must not be blank.');
+
+    await expect(
+      store.proposeScopeChange('Oversized item', 'Invalid delta', '', ['x'.repeat(4_097)]),
+    ).rejects.toThrow('Proposed scope items must be at most 4096 UTF-8 bytes.');
+
+    await expect(
+      store.proposeScopeChange('Too many items', 'Invalid delta', '', Array.from({ length: 129 }, (_, i) => `Item ${i}`)),
+    ).rejects.toThrow('A scope proposal can contain at most 128 items.');
+
+    await expect(
+      store.proposeScopeChange('UTF-8 boundary', 'Valid delta', '', ['界'.repeat(1_365)]),
+    ).resolves.toMatchObject({ status: 'pending_approval' });
+  });
+
   it('does not apply a scope proposal until the baseline scope is approved', async () => {
     await store.saveScope(['Authentication'], ['Payments']);
     const proposal = await store.proposeScopeChange(
