@@ -1,6 +1,6 @@
 # Deterministic Policy-Scale Workload Design
 
-**Status:** Design gate; not yet implemented or benchmarked.  
+**Status:** Generator and correctness gate implemented; 21 scale decisions passed in CI on 2026-12-02. Opt-in scale benchmark has been added but has not yet been executed.  
 **Purpose:** Define a semantically equivalent policy-size experiment for Cedar and OPA-Wasm before adding generated workloads to the harness.
 
 ## 1. What the experiment measures
@@ -65,26 +65,28 @@ OPA Wasm must be compiled separately for each Rego workload size. The measured O
 
 Report separately for each workload size and request position:
 
-- policy construction/compilation time (not mixed with warm evaluation);
-- warm policy-only evaluation;
-- end-to-end adapter evaluation if request validation is included;
+- Cedar policy parsing time and OPA Wasm module loading time, reported separately from warm evaluation;
+- OPA CLI Rego-to-Wasm compilation wall time, captured separately in each generated manifest;
+- warm policy-only evaluation for all seven request cases;
+- end-to-end evaluation including shared JSON Schema validation;
 - Wasm module and policy source sizes.
 
-The first scale experiment should not claim cold process startup or memory/RSS measurements. Those require a separate process-level harness and must be added as separate measurements.
+The first scale experiment does not claim cold process startup or memory/RSS measurements. Those require a separate process-level harness and must be added as separate measurements. The current Rust harness reports Cedar parse time, Wasmtime module-load time, OPA CLI compilation duration from the manifest, source/module sizes, warm policy-only evaluation, and end-to-end evaluation including shared JSON Schema validation.
 
 Keep the number of repetitions and evaluations per sample identical across engines and workload sizes. Alternate engine order. Preserve raw batch samples. Label percentiles as batch-duration percentiles unless individual requests are timed independently.
 
 ## 6. Acceptance criteria before publishing results
 
-- [ ] One deterministic generator emits both policy languages and shared request corpora.
-- [ ] Generated source and corpus hashes are included in each result.
-- [ ] Cedar and OPA each contain N independent permit alternatives.
-- [ ] All seven cases pass for N = 10, 100, and 1,000 before any timing begins.
-- [ ] Unknown identity and wrong tenant/action/resource deny at every scale.
-- [ ] OPA compiles a distinct Wasm module for each workload size.
-- [ ] Cedar loads a distinct generated policy set for each workload size.
-- [ ] No policy engine is benchmarked against a lookup-based shortcut while the other evaluates N independent rules.
-- [ ] Results are explicitly described as synthetic policy-count scaling, not production capacity.
+- [x] One deterministic generator emits both policy languages and shared request corpora.
+- [x] Generated source and corpus hashes are included in each manifest and carried into benchmark results.
+- [x] Cedar and OPA each contain N independent permit alternatives.
+- [x] All seven cases pass for N = 10, 100, and 1,000 before any timing begins (21/21 passed in CI).
+- [x] Unknown identity and wrong tenant/action/resource deny at every scale.
+- [x] OPA compiles a distinct Wasm module for each workload size.
+- [x] Cedar loads a distinct generated policy set for each workload size.
+- [x] No policy engine is benchmarked against a lookup-based shortcut while the other evaluates N independent rules.
+- [x] Results are explicitly described as synthetic policy-count scaling, not production capacity.
+- [ ] Opt-in warm scale benchmark has been executed and independently reviewed.
 
 ## 7. Known limitations
 
