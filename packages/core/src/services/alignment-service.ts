@@ -10,10 +10,10 @@ import {
 } from '../models.js';
 import {
   createNativePolicyEngine,
-  POLICY_CONTRACT_VERSION,
-  POLICY_ENGINE_VERSION,
   type NativePolicyRequest,
   type NativePolicyResponse,
+  POLICY_CONTRACT_VERSION,
+  POLICY_ENGINE_VERSION,
   type PolicyEnginePort,
 } from '../native-policy-engine.js';
 import type { StorageEngine } from '../storage.js';
