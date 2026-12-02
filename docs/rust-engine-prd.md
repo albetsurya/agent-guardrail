@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Policy Engine — PRD
 
-**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending  
+**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator CI-verified; M3 NAPI binding and TypeScript adapter implemented, CI verification pending  
 **Version:** 0.1.0  
 **Parent product:** AgentGuardrail 0.1.3  
 **Target:** Rust policy evaluator integrated into the existing TypeScript monorepo
@@ -85,7 +85,7 @@ Return a versioned result with:
 `ALLOW` means only that the submitted operation passes the evaluated policy rules. It does not mean the action was executed or that an external host enforced the result.
 
 ### FR-07 — Node integration
-Expose the evaluator through a small NAPI-RS binding consumed by an adapter in the existing TypeScript Core. The CLI and MCP server must continue to call the same application services.
+Expose the evaluator through a small NAPI-RS binding and a typed TypeScript Core adapter. The CLI and MCP server continue to call the same application services; production service routing remains gated on the subsequent integration and golden-fixture phase.
 
 ### FR-08 — Compatibility
 Preserve the existing `.agentguardrail/` data format and public TypeScript package behavior. Any contract change requires explicit versioning and tests.

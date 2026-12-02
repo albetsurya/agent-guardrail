@@ -35,6 +35,9 @@ jobs:
       - name: Test Rust workspace
         run: cargo test --manifest-path rust/Cargo.toml --workspace
 
+      - name: Build NAPI native library
+        run: cargo build --manifest-path rust/bindings/node/Cargo.toml --release
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -62,6 +65,9 @@ jobs:
 
       - name: Build workspace
         run: pnpm build
+
+      - name: Smoke test NAPI native module
+        run: pnpm native:smoke
 
       - name: Verify release readiness & npm pack tarballs
         if: matrix.os == 'ubuntu-latest'

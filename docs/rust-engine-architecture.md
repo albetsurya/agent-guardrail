@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending  
+**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator CI-verified; M3 NAPI binding and TypeScript adapter implemented, CI verification pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -42,8 +42,7 @@ agent-guardrail/
 ├── packages/
 │   ├── core/                 # Existing TS domain and application services
 │   ├── cli/                  # Existing agent-guard CLI
-│   ├── mcp-server/           # Existing MCP adapter
-│   └── native/               # NAPI-RS JS package/loader and TypeScript types
+│   └── mcp-server/           # Existing MCP adapter
 ├── rust/
 │   ├── Cargo.toml            # Cargo workspace
 │   ├── crates/
@@ -55,7 +54,7 @@ agent-guardrail/
 └── .github/workflows/
 ```
 
-The `packages/native` package is included in pnpm workspaces. The Rust workspace is managed by Cargo independently. Do not duplicate the existing CLI or MCP server in Rust.
+The `packages/native` package is included in pnpm workspaces. It builds/loads the local NAPI binary and fails closed when that binary is unavailable. The TypeScript Core adapter dynamically loads this package only when explicitly constructed; it is not yet the default evaluator for production services. The Rust workspace is managed by Cargo independently. Do not duplicate the existing CLI or MCP server in Rust.
 
 ## 3. Crate responsibilities
 
@@ -74,15 +73,20 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 - Deterministic outcomes, reason codes, and explanation keys.
 
 ### `bindings/node`
-- Small NAPI-RS boundary.
+- Small NAPI-RS boundary (Rust 1.77 minimum for the native binding; pure domain/policy crates retain Rust 1.75).
 - Convert JS input to validated Rust DTOs.
 - Convert evaluator errors/results to stable Node results.
 - Catch Rust errors; never unwind/panic across the native boundary.
 
 ### `packages/native`
-- JS package entrypoint and TypeScript declarations.
-- Load the platform-specific native binary.
-- Expose a small, versioned API to TypeScript Core.
+- Build/copy the platform-specific NAPI binary to the package's `.node` entrypoint.
+- Load the binary on demand and return an explicit `NATIVE_ENGINE_UNAVAILABLE` error if absent or unloadable.
+- No JavaScript fallback is permitted.
+
+### TypeScript Core adapter
+- Normalize typed policy request/response envelopes.
+- Convert native-load and native-response failures into stable Core error codes.
+- Expose a `PolicyEnginePort` for later use by Core application services (not yet wired into existing scope-change services).
 
 ### Existing TypeScript packages
 - `core`: load canonical state, normalize inputs, call the native adapter, persist decisions/approved transitions.
@@ -101,7 +105,7 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 
 ## 5. Contract
 
-Use a versioned JSON-compatible contract. The initial NAPI surface may accept and return JSON strings to minimize cross-language shape ambiguity; benchmark before optimizing to direct NAPI objects.
+Use a versioned JSON-compatible contract. The initial NAPI surface accepts and returns JSON strings to minimize cross-language shape ambiguity; benchmark before optimizing to direct NAPI objects.
 
 Minimum request fields:
 - `contract_version`
@@ -168,10 +172,13 @@ Performance:
 
 ## 10. CI and release
 
-Extend the current GitHub Actions pipeline with:
+The current GitHub Actions pipeline includes:
 - Rust stable toolchain setup.
 - Cargo fmt, clippy, and test checks.
-- NAPI native build/test matrix.
+- NAPI native library build on Ubuntu, macOS, and Windows.
+
+Still required before release:
+- NAPI load/invocation smoke tests using built `.node` artifacts on each supported OS/architecture (now covered by `pnpm native:smoke` in CI).
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
 - Native package smoke tests before release.
 - Platform artifacts and checksums in release bundles.
