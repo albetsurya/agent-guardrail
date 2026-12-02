@@ -35,8 +35,6 @@ const taskStatusSchema = z.enum(['backlog', 'ready', 'in_progress', 'review', 'b
 const criterionStatusSchema = z.enum(['pending', 'satisfied', 'not_satisfied']);
 const verificationResultSchema = z.enum(['passed', 'failed', 'not_run', 'human_confirmed']);
 const verificationProvenanceSchema = z.enum(['agent_reported', 'host_observed', 'human_confirmed']);
-const decisionSchema = z.enum(['approved', 'rejected', 'deferred']);
-const alignmentStatusSchema = z.enum(['aligned', 'needs_clarification', 'scope_change']);
 
 // Declare every MCP risk hint explicitly so hosts do not have to infer defaults.
 const READ_ONLY_ANNOTATIONS = {
