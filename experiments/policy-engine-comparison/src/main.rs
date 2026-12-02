@@ -556,15 +556,22 @@ async fn run_scale_benchmark(
     iterations: usize,
     repetitions: usize,
 ) -> Result<()> {
-    anyhow::ensure!(iterations >= 1_000, "scale benchmark iterations must be at least 1000");
-    anyhow::ensure!(repetitions >= 3, "scale benchmark repetitions must be at least 3");
+    anyhow::ensure!(
+        iterations >= 1_000,
+        "scale benchmark iterations must be at least 1000"
+    );
+    anyhow::ensure!(
+        repetitions >= 3,
+        "scale benchmark repetitions must be at least 3"
+    );
 
     let mut workloads = serde_json::Map::new();
     for size in [10, 100, 1000] {
         let directory = format!("{scale_dir}/{size}");
         let cedar_source = fs::read_to_string(format!("{directory}/policy.cedar"))?;
         let cedar_parse_start = std::time::Instant::now();
-        let cedar_policy: PolicySet = cedar_source.parse()
+        let cedar_policy: PolicySet = cedar_source
+            .parse()
             .with_context(|| format!("parse generated Cedar policy for size {size}"))?;
         let cedar_policy_parse_ns = cedar_parse_start.elapsed().as_nanos();
 
@@ -573,32 +580,43 @@ async fn run_scale_benchmark(
         let mut opa = OpaEvaluator::load(&wasm_path).await?;
         let opa_wasm_module_load_ns = opa_load_start.elapsed().as_nanos();
 
-        let corpus: Value = serde_json::from_slice(
-            &fs::read(format!("{directory}/requests.json"))?
-        )?;
+        let corpus: Value =
+            serde_json::from_slice(&fs::read(format!("{directory}/requests.json"))?)?;
         let cases = corpus.as_array().context("scale corpus must be an array")?;
-        anyhow::ensure!(cases.len() == 7, "scale workload {size} must contain seven cases");
+        anyhow::ensure!(
+            cases.len() == 7,
+            "scale workload {size} must contain seven cases"
+        );
 
         let mut case_results = serde_json::Map::new();
         for case in cases {
-            let name = case.get("name").and_then(Value::as_str).context("case name missing")?;
-            let expected = case.get("expected").and_then(Value::as_str).context("expected outcome missing")?;
+            let name = case
+                .get("name")
+                .and_then(Value::as_str)
+                .context("case name missing")?;
+            let expected = case
+                .get("expected")
+                .and_then(Value::as_str)
+                .context("expected outcome missing")?;
             let input = case.get("input").context("case input missing")?;
 
-            let cedar_result = cedar_policy_decision(
-                &cedar_policy,
-                cedar_schema,
-                input
-            )?;
+            let cedar_result = cedar_policy_decision(&cedar_policy, cedar_schema, input)?;
             let opa_result = opa.policy_decision(input).await?;
             anyhow::ensure!(
                 cedar_result == expected && opa_result == expected,
                 "scale benchmark correctness gate failed (size={size}, case={name}): expected {expected}, Cedar {cedar_result}, OPA {opa_result}"
             );
-            anyhow::ensure!(validate_input(validator, input), "scale case {name} is invalid against shared JSON Schema");
+            anyhow::ensure!(
+                validate_input(validator, input),
+                "scale case {name} is invalid against shared JSON Schema"
+            );
 
             for _ in 0..1_000 {
-                std::hint::black_box(cedar_policy_decision(&cedar_policy, cedar_schema, input)?);
+                std::hint::black_box(cedar_policy_decision(
+                    &cedar_policy,
+                    cedar_schema,
+                    input,
+                )?);
                 std::hint::black_box(opa.policy_decision(input).await?);
             }
 
@@ -606,6 +624,7 @@ async fn run_scale_benchmark(
             let mut opa_samples = Vec::with_capacity(repetitions);
             let mut cedar_e2e_samples = Vec::with_capacity(repetitions);
             let mut opa_e2e_samples = Vec::with_capacity(repetitions);
+
             for repetition in 0..repetitions {
                 if repetition % 2 == 0 {
                     let start = std::time::Instant::now();
@@ -613,7 +632,7 @@ async fn run_scale_benchmark(
                         std::hint::black_box(cedar_policy_decision(
                             &cedar_policy,
                             cedar_schema,
-                            input
+                            input,
                         )?);
                     }
                     cedar_samples.push(start.elapsed().as_nanos());
@@ -626,14 +645,24 @@ async fn run_scale_benchmark(
 
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        anyhow::ensure!(validate_input(validator, input), "schema validation failed during scale timing");
-                        std::hint::black_box(cedar_policy_decision(&cedar_policy, cedar_schema, input)?);
+                        anyhow::ensure!(
+                            validate_input(validator, input),
+                            "schema validation failed during scale timing"
+                        );
+                        std::hint::black_box(cedar_policy_decision(
+                            &cedar_policy,
+                            cedar_schema,
+                            input,
+                        )?);
                     }
                     cedar_e2e_samples.push(start.elapsed().as_nanos());
 
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        anyhow::ensure!(validate_input(validator, input), "schema validation failed during scale timing");
+                        anyhow::ensure!(
+                            validate_input(validator, input),
+                            "schema validation failed during scale timing"
+                        );
                         std::hint::black_box(opa.policy_decision(input).await?);
                     }
                     opa_e2e_samples.push(start.elapsed().as_nanos());
@@ -649,47 +678,62 @@ async fn run_scale_benchmark(
                         std::hint::black_box(cedar_policy_decision(
                             &cedar_policy,
                             cedar_schema,
-                            input
+                            input,
                         )?);
                     }
                     cedar_samples.push(start.elapsed().as_nanos());
 
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        anyhow::ensure!(validate_input(validator, input), "schema validation failed during scale timing");
+                        anyhow::ensure!(
+                            validate_input(validator, input),
+                            "schema validation failed during scale timing"
+                        );
                         std::hint::black_box(opa.policy_decision(input).await?);
                     }
                     opa_e2e_samples.push(start.elapsed().as_nanos());
 
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        anyhow::ensure!(validate_input(validator, input), "schema validation failed during scale timing");
-                        std::hint::black_box(cedar_policy_decision(&cedar_policy, cedar_schema, input)?);
+                        anyhow::ensure!(
+                            validate_input(validator, input),
+                            "schema validation failed during scale timing"
+                        );
+                        std::hint::black_box(cedar_policy_decision(
+                            &cedar_policy,
+                            cedar_schema,
+                            input,
+                        )?);
                     }
                     cedar_e2e_samples.push(start.elapsed().as_nanos());
                 }
             }
 
-            case_results.insert(name.to_owned(), json!({
-                "expected": expected,
-                "cedar_policy_only": summarize_batch_samples(&cedar_samples, iterations),
-                "opa_wasm_policy_only": summarize_batch_samples(&opa_samples, iterations),
-                "cedar_end_to_end": summarize_batch_samples(&cedar_e2e_samples, iterations),
-                "opa_wasm_end_to_end": summarize_batch_samples(&opa_e2e_samples, iterations)
-            }));
+            case_results.insert(
+                name.to_owned(),
+                json!({
+                    "expected": expected,
+                    "cedar_policy_only": summarize_batch_samples(&cedar_samples, iterations),
+                    "opa_wasm_policy_only": summarize_batch_samples(&opa_samples, iterations),
+                    "cedar_end_to_end": summarize_batch_samples(&cedar_e2e_samples, iterations),
+                    "opa_wasm_end_to_end": summarize_batch_samples(&opa_e2e_samples, iterations)
+                }),
+            );
         }
 
-        let manifest: Value = serde_json::from_slice(
-            &fs::read(format!("{directory}/manifest.json"))?
-        )?;
-        workloads.insert(size.to_string(), json!({
-            "manifest": manifest,
-            "cedar_policy_parse_ns": cedar_policy_parse_ns,
-            "opa_wasm_module_load_ns": opa_wasm_module_load_ns,
-            "cedar_policy_source_bytes": cedar_source.len(),
-            "opa_wasm_module_bytes": fs::metadata(&wasm_path)?.len(),
-            "case_results": case_results
-        }));
+        let manifest: Value =
+            serde_json::from_slice(&fs::read(format!("{directory}/manifest.json"))?)?;
+        workloads.insert(
+            size.to_string(),
+            json!({
+                "manifest": manifest,
+                "cedar_policy_parse_ns": cedar_policy_parse_ns,
+                "opa_wasm_module_load_ns": opa_wasm_module_load_ns,
+                "cedar_policy_source_bytes": cedar_source.len(),
+                "opa_wasm_module_bytes": fs::metadata(&wasm_path)?.len(),
+                "case_results": case_results
+            }),
+        );
     }
 
     let output = json!({
@@ -701,19 +745,27 @@ async fn run_scale_benchmark(
         "environment": {
             "os": std::env::consts::OS,
             "arch": std::env::consts::ARCH,
-            "available_parallelism": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
-            "rustc_version": env::var("RUSTC_VERSION").unwrap_or_else(|_| "not-provided".to_owned()),
-            "opa_version": env::var("OPA_VERSION").unwrap_or_else(|_| "not-provided".to_owned()),
-            "cargo_lock_sha256": env::var("CARGO_LOCK_SHA256").unwrap_or_else(|_| "not-provided".to_owned())
+            "available_parallelism": std::thread::available_parallelism()
+                .map(|count| count.get())
+                .unwrap_or(1),
+            "rustc_version": env::var("RUSTC_VERSION")
+                .unwrap_or_else(|_| "not-provided".to_owned()),
+            "opa_version": env::var("OPA_VERSION")
+                .unwrap_or_else(|_| "not-provided".to_owned()),
+            "cargo_lock_sha256": env::var("CARGO_LOCK_SHA256")
+                .unwrap_or_else(|_| "not-provided".to_owned())
         },
         "workloads": workloads
     });
+
     fs::create_dir_all("build")?;
-    fs::write("build/scale-benchmark-results.json", serde_json::to_vec_pretty(&output)?)?;
+    fs::write(
+        "build/scale-benchmark-results.json",
+        serde_json::to_vec_pretty(&output)?,
+    )?;
     println!("Scale benchmark results written to build/scale-benchmark-results.json");
     Ok(())
 }
-
 
 #[tokio::main]
 async fn main() -> Result<()> {
