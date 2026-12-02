@@ -33,8 +33,8 @@ The attestation is not cryptographic proof of human identity. `ALLOW` means only
 Build for the current host platform after installing the Rust toolchain and workspace dependencies:
 
 ```sh
-pnpm native:build
 pnpm build
+pnpm native:build
 pnpm native:smoke
 ```
 
@@ -47,7 +47,8 @@ From the repository root:
 ```sh
 cargo fmt --manifest-path rust/Cargo.toml --all -- --check
 cargo test --manifest-path rust/Cargo.toml --workspace
-cargo build --manifest-path rust/bindings/node/Cargo.toml --release
+pnpm build
+pnpm native:build
 pnpm native:smoke
 ```
 
