@@ -10,7 +10,7 @@ M1 introduced `ag-domain`: versioned JSON DTOs, stable reason-code identifiers, 
 
 - `crates/ag-domain`: I/O-free request/response contracts and input validation.
 - `crates/ag-policy`: deterministic scope/proposal evaluator depending on `ag-domain`.
-- `bindings/node`: NAPI-RS JSON-string boundary exposing `evaluate_policy` and `native_engine_info`.
+- `bindings/node`: NAPI-RS JSON-string boundary exposing `evaluate_policy` and `native_engine_info` (native binding MSRV: Rust 1.77; pure domain/policy crates retain workspace MSRV 1.75).
 - Next integration slice: TypeScript Core adapter, native binary loader, and fail-closed load diagnostics.
 
 ## Contract boundary
