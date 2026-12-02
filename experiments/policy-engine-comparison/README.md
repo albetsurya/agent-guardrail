@@ -83,6 +83,10 @@ The latest repository CI and policy comparison checks completed successfully on 
 
 The latest warm benchmark evidence remains [Run #114](https://github.com/albetsurya/agent-guardrail/actions/runs/46824437980), tested on `1b503dd3d826808236c5349dd85b3202ae2a49fb`. All 15 correctness cases passed and the opt-in warm benchmark plus artifact upload completed. The initial result shows OPA-Wasm about 2.35× faster on policy-only means and 2.27× faster end-to-end across eight valid synthetic fixture cases. Full measurements and limitations are documented in [BENCHMARK_RESULTS_RUN_114.md](BENCHMARK_RESULTS_RUN_114.md). This is diagnostic evidence only; the next gate is larger deterministic workloads, cold-start, memory/footprint, and controlled repeatability.
 
+## Policy-scale experiment design
+
+The next benchmark expansion is specified in [SCALE_WORKLOAD_DESIGN.md](SCALE_WORKLOAD_DESIGN.md). It defines semantically equivalent 10/100/1,000-rule Cedar and Rego workloads, deterministic allow/deny cases, source/corpus hashes, and acceptance gates. This is a design specification only; the generated scale workloads are not yet implemented or measured.
+
 ## Warm benchmark runner
 
 After the correctness run, execute the opt-in warm benchmark from this directory:
