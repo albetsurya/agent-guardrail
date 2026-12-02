@@ -28,8 +28,12 @@ describe('MCP human approval boundary', () => {
 
 describe('MCP approval input schemas', () => {
   it('does not pass caller-supplied approval claims into project actions', () => {
-    expect(projectToolInputSchema.parse({ action: 'approve_brief', user_confirmed: true })).toEqual({ action: 'approve_brief' });
-    expect(projectToolInputSchema.parse({ action: 'approve_scope', user_confirmed: true })).toEqual({ action: 'approve_scope' });
+    expect(projectToolInputSchema.parse({ action: 'approve_brief', user_confirmed: true })).toEqual({
+      action: 'approve_brief',
+    });
+    expect(projectToolInputSchema.parse({ action: 'approve_scope', user_confirmed: true })).toEqual({
+      action: 'approve_scope',
+    });
     expect(
       projectToolInputSchema.parse({
         action: 'initialize',
