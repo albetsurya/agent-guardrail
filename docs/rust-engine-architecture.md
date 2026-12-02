@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending  
+**Status:** M1/M2/M3 implementation baseline; Step 5 Core scope-change integration in progress and CI pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -85,19 +85,19 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 - Expose a small, versioned API to TypeScript Core.
 
 ### Existing TypeScript packages
-- `core`: load canonical state, normalize inputs, call the native adapter, persist decisions/approved transitions.
+- `core`: load canonical state under the write lock, normalize policy requests, call the native adapter, validate the response binding, and remain the only owner of approval workflow and persistence.
 - `cli`: render results and provide JSON output.
 - `mcp-server`: expose the same Core operation through existing MCP tools.
 
 ## 4. Data flow
 
-1. TypeScript Core loads validated state from `.agentguardrail/`.
+1. TypeScript Core loads validated state from `.agentguardrail/` while holding the same write lock used for the protected mutation.
 2. Core constructs a versioned, normalized policy request.
 3. The native adapter passes the request to Rust.
 4. Rust validates the contract and evaluates policy without I/O.
 5. Rust returns a structured decision.
 6. TypeScript Core maps the result to existing domain errors or workflow responses.
-7. Only the existing TypeScript service performs approved state mutations and writes canonical files.
+7. The TypeScript service verifies the response contract, policy version, scope version, and proposal ID against the request. Only then does it perform the approved state mutation and write canonical files.
 
 ## 5. Contract
 
@@ -128,7 +128,7 @@ Do not place timestamps or random IDs in the pure decision output. The TypeScrip
 - No clock, filesystem, network, environment-variable, or random-number access in the policy crate.
 - Same normalized request and policy version produce the same decision.
 - The evaluator validates declared structured context; it does not infer the truth of natural-language claims.
-- The evaluator cannot prove that a `user_confirmed` boolean originated from an actual human interaction. That remains an application/host trust boundary documented in the existing security model.
+- The evaluator cannot prove that an approval attestation originated from a human. The Core constructs the consistency DTO only after its process-owned TTY approval flow; this remains a local workflow boundary, not cryptographic identity proof.
 - `ALLOW` means policy checks passed; it does not imply execution or external enforcement.
 - Strong execution control still depends on host-native hooks, permissions, or OS sandboxing.
 
@@ -168,12 +168,12 @@ Performance:
 
 ## 10. CI and release
 
-Extend the current GitHub Actions pipeline with:
+The CI pipeline now includes:
 - Rust stable toolchain setup.
 - Cargo fmt, clippy, and test checks.
-- NAPI native build/test matrix.
+- NAPI native library build and policy smoke tests on Ubuntu and Windows; macOS compatibility workflow also builds and smoke-tests the binding when dispatched or scheduled.
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
 - Native package smoke tests before release.
 - Platform artifacts and checksums in release bundles.
 
-Do not publish native packages until all supported platform artifacts are built and tested.
+The first Core integration is limited to scope proposal creation and approved scope-change application. Generic tool/action evaluation still fails closed because the v1 request does not carry structured action classification. `ALLOW` is policy clearance only, never proof of human identity, state persistence, or external execution. Do not publish native packages until all supported platform artifacts are built and tested.
