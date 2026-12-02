@@ -14,6 +14,9 @@ struct Case {
 fn cases() -> Vec<Case> {
     vec![
         Case { name: "matching agent and resource", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "ALLOW" },
+        Case { name: "delegated human with matching authority", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"alice"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "ALLOW" },
+        Case { name: "delegated human without matching authority", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"bob"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
+        Case { name: "invalid delegation subject type", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"service","id":"alice"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
         Case { name: "unregistered agent", input: json!({"principal":{"type":"agent","id":"unknown-agent"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
         Case { name: "revoked agent explicit deny", input: json!({"principal":{"type":"agent","id":"revoked-agent"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
         Case { name: "wrong target resource", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"private-calendar"},"tenant":"org-demo"}), expected: "DENY" },
@@ -106,7 +109,13 @@ fn cedar_decision(
     let action: cedar_policy::EntityUid =
         format!(r#"Action::"{}""#, field(input, &["action", "id"])?).parse()?;
     let resource = format!(r#"Calendar::"{}""#, field(input, &["resource", "id"])?).parse()?;
-    let context_json = json!({"tenant": field(input, &["tenant"])?});
+    let mut context_json = json!({"tenant": field(input, &["tenant"])?});
+    if let Some(subject_id) = input
+        .pointer("/delegation/subject/id")
+        .and_then(Value::as_str)
+    {
+        context_json["delegatedSubjectId"] = json!(subject_id);
+    }
     let context = Context::from_json_value(context_json, Some((schema, &action)))?;
     let request = Request::new(principal, action, resource, context, Some(schema))?;
     let response = Authorizer::new().is_authorized(&request, policy, &Entities::empty());
