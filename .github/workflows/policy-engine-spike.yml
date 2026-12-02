@@ -71,12 +71,12 @@ jobs:
         run: cargo run --release -- build/policy.wasm
 
       - name: Run opt-in warm benchmark
-        if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_benchmark) || (github.event_name == 'push' && github.ref == 'refs/heads/experiment/policy-engine-comparison' && contains(github.event.head_commit.message, '[run-policy-benchmark]'))
         working-directory: experiments/policy-engine-comparison
-        run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations }}" --repetitions "${{ inputs.repetitions }}"
+        run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations || 100000 }}" --repetitions "${{ inputs.repetitions || 10 }}"
 
       - name: Upload benchmark results
-        if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_benchmark) || (github.event_name == 'push' && github.ref == 'refs/heads/experiment/policy-engine-comparison' && contains(github.event.head_commit.message, '[run-policy-benchmark]'))
         uses: actions/upload-artifact@v4
         with:
           name: policy-engine-benchmark-results
