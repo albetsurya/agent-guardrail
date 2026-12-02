@@ -1,4 +1,5 @@
 import { ApprovalRequiredError } from '@agent-guardrail/core';
+import { projectToolInputSchema, scopeGuardToolInputSchema } from './approval-schemas.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 let rejectMcpHumanApproval: (action: string) => never;
@@ -22,5 +23,27 @@ describe('MCP human approval boundary', () => {
       expect((error as ApprovalRequiredError).code).toBe('APPROVAL_REQUIRED');
       expect((error as Error).message).toContain('interactive AgentGuardrail CLI');
     }
+  });
+});
+
+describe('MCP approval input schemas', () => {
+  it('rejects caller-supplied approval claims on project actions', () => {
+    expect(projectToolInputSchema.safeParse({ action: 'approve_brief', user_confirmed: true }).success).toBe(false);
+    expect(projectToolInputSchema.safeParse({ action: 'approve_scope', user_confirmed: true }).success).toBe(false);
+    expect(
+      projectToolInputSchema.safeParse({ action: 'initialize', name: 'Replacement', overwrite: true, user_confirmed: true })
+        .success,
+    ).toBe(false);
+  });
+
+  it('rejects caller-supplied approval claims on scope decisions', () => {
+    expect(
+      scopeGuardToolInputSchema.safeParse({
+        action: 'decide_change',
+        proposal_id: 'SCP-1',
+        decision: 'approved',
+        user_confirmed: true,
+      }).success,
+    ).toBe(false);
   });
 });
