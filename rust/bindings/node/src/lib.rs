@@ -37,7 +37,7 @@ fn evaluate_policy_json(request_json: &str) -> std::result::Result<String, Strin
 #[cfg(test)]
 mod tests {
     use super::{evaluate_policy_json, native_engine_info};
-    use ag_domain::{EvaluationOutcome, EvaluationRequest, PolicyOperation, ScopeStatus};
+    use ag_domain::{EvaluationRequest, PolicyOperation, ScopeStatus};
     use serde_json::json;
 
     fn valid_request_json() -> String {
@@ -96,6 +96,5 @@ mod tests {
         assert_eq!(info["contract_version"], json!(1));
         assert_eq!(info["policy_version"], json!(1));
         assert_eq!(info["engine"], json!("agent-guardrail-rust"));
-        assert_eq!(EvaluationOutcome::Allow, EvaluationOutcome::Allow);
     }
 }
