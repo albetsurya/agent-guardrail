@@ -494,7 +494,6 @@ async fn run_benchmark(
     Ok(())
 }
 
-
 async fn run_scale_check(
     scale_dir: &str,
     cedar_schema: &Schema,
