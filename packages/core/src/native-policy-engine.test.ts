@@ -29,11 +29,14 @@ const response = {
   proposal_id: null,
 };
 
-function native(evaluatePolicy: () => string, info = {
-  contract_version: POLICY_CONTRACT_VERSION,
-  policy_version: POLICY_ENGINE_VERSION,
-  engine: 'agent-guardrail-rust',
-}) {
+function native(
+  evaluatePolicy: () => string,
+  info = {
+    contract_version: POLICY_CONTRACT_VERSION,
+    policy_version: POLICY_ENGINE_VERSION,
+    engine: 'agent-guardrail-rust',
+  },
+) {
   return {
     evaluatePolicy: vi.fn(evaluatePolicy),
     nativeEngineInfo: () => JSON.stringify(info),
