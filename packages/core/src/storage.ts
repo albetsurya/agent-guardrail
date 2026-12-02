@@ -42,7 +42,7 @@ function canonicalize(value: unknown): unknown {
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
         .map(([key, entry]) => [key, canonicalize(entry)]),
     );
   }
@@ -464,9 +464,16 @@ export class StorageEngine {
       throw new ValidationError('idempotency_key must not be empty.');
     }
 
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify(canonicalize(request)))
-      .digest('hex');
+    let serializedRequest: string | undefined;
+    try {
+      serializedRequest = JSON.stringify(canonicalize(request));
+    } catch {
+      throw new ValidationError('Idempotency request parameters must be JSON-serializable.');
+    }
+    if (serializedRequest === undefined) {
+      throw new ValidationError('Idempotency request parameters must be JSON-serializable.');
+    }
+    const requestHash = createHash('sha256').update(serializedRequest).digest('hex');
 
     return this.withWriteLock(async () => {
       const storePath = this.stateFile(IDEMPOTENCY_FILE_NAME);
