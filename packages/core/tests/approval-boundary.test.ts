@@ -41,12 +41,7 @@ describe('Core approval boundary', () => {
     await expect(store.approveBrief(true as unknown as number)).rejects.toBeInstanceOf(RevisionConflictError);
     await expect(store.approveScope(true as unknown as number)).rejects.toBeInstanceOf(RevisionConflictError);
     await expect(
-      store.decideScopeChange(
-        proposal.id,
-        'approved',
-        true as unknown as string,
-        'legacy-note' as unknown as number,
-      ),
+      store.decideScopeChange(proposal.id, 'approved', true as unknown as string, 'legacy-note' as unknown as number),
     ).rejects.toBeInstanceOf(RevisionConflictError);
 
     expect((await store.brief()).status).toBe('draft');
