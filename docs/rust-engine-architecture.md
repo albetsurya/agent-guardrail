@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Step 5 implementation and Ubuntu/Windows CI validation complete; macOS validation remains pending; public native package distribution is not ready  
+**Status:** Step 7 platform package implementation in progress; CI validation pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -172,7 +172,7 @@ Performance:
 The CI pipeline includes:
 - Rust stable toolchain setup.
 - Cargo fmt, clippy, and test checks.
-- NAPI native library build and policy smoke tests on Ubuntu and Windows. The separate macOS workflow is configured for manual/scheduled execution, but a successful macOS run has not yet been verified for this release candidate.
+- NAPI native library build and policy smoke tests on Ubuntu, Windows, and a separate macOS Intel/Apple Silicon matrix triggered by pull requests, pushes, manual dispatch, and schedule.
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
 - Native package smoke tests before release.
 - Platform artifacts and checksums in release bundles.
@@ -182,7 +182,5 @@ The first Core integration is limited to scope proposal creation and approved sc
 
 ## 11. Release-candidate verification status
 
-- Ubuntu: Rust formatting, Clippy, Rust tests, workspace checks, NAPI smoke test, and release readiness/npm pack checks passed on the current Step 5 PR head.
-- Windows: Rust formatting, Clippy, Rust tests, workspace checks, and NAPI smoke test passed. The release readiness/npm pack step is intentionally skipped on Windows.
-- macOS: workflow is configured, but no successful macOS run is available as evidence for this release candidate.
-- Public npm distribution: blocked until the platform-specific native package/install contract is implemented and validated. The private workspace package is sufficient for monorepo CI only.
+- Step 7 CI results are pending for Linux x64 GNU, Windows x64 MSVC, macOS x64, and macOS arm64. Do not mark any new target as validated until its workflow run passes native build, load smoke, and npm pack checks.
+- The Windows workflow intentionally skips the tar-based release pack verifier; native build and load smoke remain required.
