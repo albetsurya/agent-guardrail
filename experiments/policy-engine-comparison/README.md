@@ -47,7 +47,7 @@ It cannot yet establish:
 - policy update, signing, rollback, or revocation behavior;
 - approval transaction security or exactly-once execution.
 
-The current OPA runner creates a Wasmtime engine and loads the module for each case. This intentionally simple first pass is functionally useful but is **not a valid performance benchmark**. A later benchmark must reuse a compiled module/runtime and measure cold-start and warm evaluation separately.
+The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all four cases. This avoids repeating module initialization for every decision, but the current harness is still **not a valid performance benchmark**. A later benchmark must separate cold-start from warm evaluation, use repeated samples, and measure memory and binary size.
 
 ## Security and interpretation notes
 
