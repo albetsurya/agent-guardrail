@@ -53,10 +53,7 @@ export function createLinePrompter(input: Readable, output: Writable) {
   };
 }
 
-export async function requireHumanConfirmation(
-  promptMessage: string,
-  streams: InteractiveStreams = {},
-): Promise<void> {
+export async function requireHumanConfirmation(promptMessage: string, streams: InteractiveStreams = {}): Promise<void> {
   const input = streams.input ?? defaultInput;
   const output = streams.output ?? defaultOutput;
   if (!input.isTTY) {
@@ -134,7 +131,9 @@ export async function runInteractiveKickoff(
 
     if (scope.in_scope.length > 0) {
       if (input.isTTY) {
-        const approveScopeAns = (await prompter.ask('Approve this MVP scope boundary now? [y/N]: ')).trim().toLowerCase();
+        const approveScopeAns = (await prompter.ask('Approve this MVP scope boundary now? [y/N]: '))
+          .trim()
+          .toLowerCase();
         if (approveScopeAns === 'y' || approveScopeAns === 'yes') {
           finalScope = await store.approveScope(true);
         }
