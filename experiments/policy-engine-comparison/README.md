@@ -117,14 +117,3 @@ p50/p95/p99 values describe the distribution of batch durations, not individual
 request latency. Invalid request fixtures are rechecked by the correctness gate but
 are not benchmarked as policy evaluations. Results are diagnostic only and must not
 be presented as production capacity claims or used alone to select an engine.
-
-
-## Reproducible CI benchmark trigger
-
-The normal pull-request and push checks run correctness validation only. To run the warm
-benchmark without relying on the GitHub Actions UI, a one-shot push trigger is supported
-on `experiment/policy-engine-comparison`: the workflow runs the benchmark only when the
-push commit message contains `[run-policy-benchmark]`. The marker is deliberately
-required so ordinary documentation or code pushes do not incur benchmark cost.
-The benchmark parameters remain 100,000 evaluations per sample and 10 repetitions
-unless changed in the workflow dispatch inputs.
