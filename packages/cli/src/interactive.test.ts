@@ -5,7 +5,7 @@ import { requireHumanConfirmation, runInteractiveKickoff } from './interactive.j
 
 describe('interactive human approval', () => {
   it('rejects approval when stdin is not a TTY', async () => {
-    const input = Readable.from(['yes\\n']) as Readable & { isTTY?: boolean };
+    const input = Readable.from(['yes\n']) as Readable & { isTTY?: boolean };
     const output = new Writable({
       write(_chunk, _encoding, callback) {
         callback();
@@ -35,7 +35,7 @@ describe('interactive human approval', () => {
       },
     });
     const input = Readable.from([
-      'Reading Tracker\\nOutcome\\nSolo readers\\nScattered reading notes\\nBook tracking\\nSocial feed\\nyes\\nyes\\n',
+      'Reading Tracker\nOutcome\nSolo readers\nScattered reading notes\nBook tracking\nSocial feed\nyes\nyes\n',
     ]) as Readable & { isTTY?: boolean };
 
     await runInteractiveKickoff(store, 'Untitled', false, { input, output });
