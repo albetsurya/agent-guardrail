@@ -56,7 +56,7 @@ It cannot yet establish:
 - policy update, signing, rollback, or revocation behavior;
 - approval transaction security or exactly-once execution.
 
-The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all cases. The opt-in warm benchmark below is an initial diagnostic harness, not a complete performance benchmark. Cold-start, memory, binary-size, isolated schema-validation, policy-only, and larger-scale workload measurements remain outstanding.
+The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all cases. The opt-in warm benchmark is an initial diagnostic harness, not a complete performance benchmark. It currently lacks larger-scale policy/entity workloads, cold-start, memory, and binary/bundle-size measurements.
 
 ## Security and interpretation notes
 
@@ -74,7 +74,7 @@ Cedar may offer a more direct fit for a Rust-first authorization PDP because its
 ## Latest correctness and CI validation
 
 The latest comparison and repository CI runs completed successfully on commit
-`263021db848453b4ef0c62ed5f61e2dd416be86f`:
+`d5777416657500c5031897849ad15d9fd9c26465`:
 
 - [Policy Engine Comparison Spike #101](https://github.com/albetsurya/agent-guardrail/actions/runs/46819337566) — passed.
 - [Policy Engine Comparison Spike #100](https://github.com/albetsurya/agent-guardrail/actions/runs/46819331514) — passed.
@@ -87,9 +87,7 @@ The latest comparison and repository CI runs completed successfully on commit
 
 The correctness result establishes parity only for this synthetic fixture corpus. It does
 not select Cedar or OPA-Wasm, establish production performance, authenticate delegation,
-or prove Gateway enforcement. The warm benchmark was not enabled in these runs; no
-benchmark results or performance conclusions exist yet. The next evidence gate is a
-larger, versioned workload corpus and a reproducible controlled benchmark.
+or prove Gateway enforcement. The warm benchmark evidence is now available from [Run #114](https://github.com/albetsurya/agent-guardrail/actions/runs/46824437980), tested on `1b503dd3d826808236c5349dd85b3202ae2a49fb`. All 15 correctness cases passed and the opt-in warm benchmark plus artifact upload completed. The initial result shows OPA-Wasm about 2.35× faster on policy-only means and 2.27× faster end-to-end across eight valid synthetic fixture cases. Full measurements and limitations are documented in [BENCHMARK_RESULTS_RUN_114.md](BENCHMARK_RESULTS_RUN_114.md). This is diagnostic evidence only; the next gate is larger deterministic workloads, cold-start, memory/footprint, and controlled repeatability.
 
 ## Warm benchmark runner
 
@@ -104,7 +102,9 @@ The runner rechecks the complete correctness corpus before timing, warms each va
 case, reuses the initialized Cedar and OPA-Wasm instances, and alternates engine order
 between repetitions. It measures shared JSON Schema validation alone, policy-only
 evaluation for each engine, and end-to-end adapter calls. It writes raw batch-duration
-samples and summary statistics to `build/benchmark-results.json`.
+samples and summary statistics to `build/benchmark-results.json`. Run #114 completed
+successfully with 100,000 evaluations per sample and 10 repetitions; see
+[BENCHMARK_RESULTS_RUN_114.md](BENCHMARK_RESULTS_RUN_114.md).
 
 **Interpretation limits:** this first harness measures shared JSON Schema validation,
 engine evaluation without that shared validator, and end-to-end adapter calls as
