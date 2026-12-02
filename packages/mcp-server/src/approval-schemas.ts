@@ -3,8 +3,7 @@ import * as z from 'zod/v4';
 const alignmentStatusSchema = z.enum(['aligned', 'needs_clarification', 'scope_change']);
 const decisionSchema = z.enum(['approved', 'rejected', 'deferred']);
 
-export const projectToolInputSchema = z
-  .object({
+export const projectToolInputSchema = z.object({
     action: z.enum(['initialize', 'save_brief', 'approve_brief', 'save_scope', 'approve_scope']),
     name: z.string().min(1).max(100).optional(),
     overwrite: z.boolean().optional(),
