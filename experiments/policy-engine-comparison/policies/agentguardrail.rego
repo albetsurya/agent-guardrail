@@ -68,6 +68,7 @@ else := {
   input.principal.id == "calendar-assistant"
   input.action.id == "calendar.event.create"
   input.resource.id == "team-calendar"
+  input.tenant == "org-demo"
   not input.delegation
 }
 
@@ -78,6 +79,7 @@ else := {
   input.principal.id == "calendar-assistant"
   input.action.id == "calendar.event.create"
   input.resource.id == "team-calendar"
+  input.tenant == "org-demo"
   input.delegation.subject.id == "alice"
 }
 
