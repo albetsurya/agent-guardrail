@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Policy Engine — PRD
 
-**Status:** Approved architecture baseline / M1 domain foundation implemented and CI-verified (12 Rust unit tests; Ubuntu, macOS, Windows)  
+**Status:** Approved architecture baseline / M1 domain foundation implemented and CI-verified (17 Rust unit tests; Ubuntu, macOS, Windows)  
 **Version:** 0.1.0  
 **Parent product:** AgentGuardrail 0.1.3  
 **Target:** Rust policy evaluator integrated into the existing TypeScript monorepo
