@@ -179,6 +179,16 @@ describe('AgentGuardrail MCP stdio server', () => {
       expect(initProj.result?.isError).not.toBe(true);
       expect(initProj.result?.structuredContent).toMatchObject({ name: 'Booking Course App' });
 
+      // A caller-supplied approval claim cannot authorize destructive reinitialization.
+      const overwriteBypass = await client.callTool('guardrail_project', {
+        action: 'initialize',
+        name: 'Agent Replacement',
+        overwrite: true,
+        user_confirmed: true,
+      });
+      expect(overwriteBypass.result?.isError).toBe(true);
+      expect(parseToolText<{ code: string }>(overwriteBypass).code).toBe('APPROVAL_REQUIRED');
+
       // Progressive brief saving (one question at a time)
       const draft1 = await client.callTool('guardrail_project', {
         action: 'save_brief',
