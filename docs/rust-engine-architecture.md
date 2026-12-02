@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator CI-verified; M3 NAPI binding implemented, CI verification pending  
+**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator CI-verified; M3 NAPI binding and TypeScript adapter implemented, CI verification pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -54,7 +54,7 @@ agent-guardrail/
 └── .github/workflows/
 ```
 
-The `packages/native` package is included in pnpm workspaces. It loads the locally built NAPI binary and fails closed when that binary is unavailable. The Rust workspace is managed by Cargo independently. Do not duplicate the existing CLI or MCP server in Rust.
+The `packages/native` package is included in pnpm workspaces. It builds/loads the local NAPI binary and fails closed when that binary is unavailable. The TypeScript Core adapter dynamically loads this package only when explicitly constructed; it is not yet the default evaluator for production services. The Rust workspace is managed by Cargo independently. Do not duplicate the existing CLI or MCP server in Rust.
 
 ## 3. Crate responsibilities
 
@@ -86,7 +86,7 @@ The `packages/native` package is included in pnpm workspaces. It loads the local
 ### TypeScript Core adapter
 - Normalize typed policy request/response envelopes.
 - Convert native-load and native-response failures into stable Core error codes.
-- Expose a `PolicyEnginePort` for later use by Core application services.
+- Expose a `PolicyEnginePort` for later use by Core application services (not yet wired into existing scope-change services).
 
 ### Existing TypeScript packages
 - `core`: load canonical state, normalize inputs, call the native adapter, persist decisions/approved transitions.
