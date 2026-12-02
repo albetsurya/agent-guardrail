@@ -1,62 +1,61 @@
-use anyhow::{ensure, Context as _, Result};
-use cedar_policy::{Authorizer, Context, Decision, Entities, PolicySet, Request};
+use anyhow::{Context as _, Result};
+use cedar_policy::{Authorizer, Context, Decision, Entities, PolicySet, Request, Schema};
+use jsonschema::{Draft, JSONSchema};
 use opa_wasm::{wasmtime, DefaultContext, Policy, Runtime};
 use serde_json::{json, Value};
 use std::{env, fs};
 
-#[derive(Clone, Copy)]
 struct Case {
     name: &'static str,
-    principal: &'static str,
-    action: &'static str,
-    resource: &'static str,
+    input: Value,
     expected: &'static str,
 }
 
-const CASES: &[Case] = &[
-    Case {
-        name: "matching agent and resource",
-        principal: "calendar-assistant",
-        action: "calendar.event.create",
-        resource: "team-calendar",
-        expected: "ALLOW",
-    },
-    Case {
-        name: "unregistered agent",
-        principal: "unknown-agent",
-        action: "calendar.event.create",
-        resource: "team-calendar",
-        expected: "DENY",
-    },
-    Case {
-        name: "revoked agent explicit deny",
-        principal: "revoked-agent",
-        action: "calendar.event.create",
-        resource: "team-calendar",
-        expected: "DENY",
-    },
-    Case {
-        name: "wrong target resource",
-        principal: "calendar-assistant",
-        action: "calendar.event.create",
-        resource: "private-calendar",
-        expected: "DENY",
-    },
-    Case {
-        name: "wrong action",
-        principal: "calendar-assistant",
-        action: "calendar.event.delete",
-        resource: "team-calendar",
-        expected: "DENY",
-    },
-];
+fn cases() -> Vec<Case> {
+    vec![
+        Case { name: "matching agent and resource", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "ALLOW" },
+        Case { name: "unregistered agent", input: json!({"principal":{"type":"agent","id":"unknown-agent"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
+        Case { name: "revoked agent explicit deny", input: json!({"principal":{"type":"agent","id":"revoked-agent"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
+        Case { name: "wrong target resource", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"private-calendar"},"tenant":"org-demo"}), expected: "DENY" },
+        Case { name: "wrong action", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.delete"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
+        Case { name: "missing action identifier", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
+        Case { name: "wrong principal type", input: json!({"principal":{"type":"human","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
+        Case { name: "unexpected top-level field", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo","is_admin":true}), expected: "INVALID" },
+        Case { name: "missing tenant", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"}}), expected: "INVALID" },
+    ]
+}
 
-fn cedar_decision(policy: &PolicySet, case: Case) -> Result<&'static str> {
-    let principal = format!(r#"Agent::"{}""#, case.principal).parse()?;
-    let action = format!(r#"Action::"{}""#, case.action).parse()?;
-    let resource = format!(r#"Calendar::"{}""#, case.resource).parse()?;
-    let request = Request::new(principal, action, resource, Context::empty(), None)?;
+fn field<'a>(value: &'a Value, path: &[&str]) -> Result<&'a str> {
+    let mut current = value;
+    for key in path {
+        current = current.get(*key).with_context(|| format!("missing field {}", path.join(".")))?;
+    }
+    current.as_str().with_context(|| format!("field {} must be a string", path.join(".")))
+}
+
+fn validate_input(validator: &JSONSchema, input: &Value) -> bool {
+    validator.is_valid(input)
+}
+
+fn cedar_decision(
+    policy: &PolicySet,
+    schema: &Schema,
+    validator: &JSONSchema,
+    input: &Value,
+) -> Result<&'static str> {
+    if !validate_input(validator, input) {
+        return Ok("INVALID");
+    }
+
+    let principal = format!(r#"Agent::"{}""#, field(input, &["principal", "id"])?).parse()?;
+    let action: cedar_policy::EntityUid =
+        format!(r#"Action::"{}""#, field(input, &["action", "id"])?).parse()?;
+    let resource = format!(r#"Calendar::"{}""#, field(input, &["resource", "id"])?).parse()?;
+    let context_json = json!({"tenant": field(input, &["tenant"])?});
+    let context = Context::from_json_value(context_json, Some((schema, &action)))?;
+    let request = Request::new(principal, action, resource, context, Some(schema))?;
     let response = Authorizer::new().is_authorized(&request, policy, &Entities::empty());
+
     Ok(match response.decision() {
         Decision::Allow => "ALLOW",
         Decision::Deny => "DENY",
@@ -83,28 +82,19 @@ impl OpaEvaluator {
         Ok(Self { store, policy })
     }
 
-    async fn decision(&mut self, case: Case) -> Result<String> {
-        let input = json!({
-            "principal": { "type": "agent", "id": case.principal },
-            "action": { "id": case.action },
-            "resource": { "id": case.resource },
-            "tenant": "org-demo"
-        });
+    async fn decision(&mut self, validator: &JSONSchema, input: &Value) -> Result<String> {
+        if !validate_input(validator, input) {
+            return Ok("INVALID".to_owned());
+        }
 
-        // OPA's Wasm ABI returns a result set: [{ "result": <policy value> }].
-        // An undefined decision is an empty result set and must not be treated as DENY.
         let assignments: Value = self
             .policy
-            .evaluate(
-                &mut self.store,
-                "agentguardrail/authz/decision",
-                &input,
-            )
+            .evaluate(&mut self.store, "agentguardrail/authz/decision", input)
             .await?;
         let assignments = assignments
             .as_array()
             .context("OPA evaluation did not return a result-set array")?;
-        ensure!(
+        anyhow::ensure!(
             assignments.len() == 1,
             "OPA evaluation returned {} assignments; expected exactly one",
             assignments.len()
@@ -123,9 +113,21 @@ impl OpaEvaluator {
 async fn main() -> Result<()> {
     let policy_source = fs::read_to_string("policies/agentguardrail.cedar")
         .context("read Cedar policy file")?;
-    let cedar_policy: PolicySet = policy_source
-        .parse()
-        .context("parse Cedar policy")?;
+    let cedar_policy: PolicySet = policy_source.parse().context("parse Cedar policy")?;
+    let cedar_schema = Schema::from_json_file(
+        fs::File::open("schemas/cedar-schema.json").context("open Cedar schema")?,
+    )
+    .context("parse Cedar request schema")?;
+    let request_schema: Value = serde_json::from_slice(
+        &fs::read("schemas/authorization-request.v1.schema.json")
+            .context("read shared request JSON Schema")?,
+    )
+    .context("parse shared request JSON Schema")?;
+    let validator = JSONSchema::options()
+        .with_draft(Draft::Draft202012)
+        .compile(&request_schema)
+        .context("compile shared request JSON Schema")?;
+
     let wasm_path = env::args()
         .nth(1)
         .unwrap_or_else(|| "build/policy.wasm".to_owned());
@@ -134,10 +136,9 @@ async fn main() -> Result<()> {
     println!("case | expected | Cedar | OPA-Wasm");
     println!("-----|----------|-------|---------");
     let mut failures = 0;
-
-    for case in CASES {
-        let cedar = cedar_decision(&cedar_policy, *case)?;
-        let opa_decision = opa.decision(*case).await?;
+    for case in cases() {
+        let cedar = cedar_decision(&cedar_policy, &cedar_schema, &validator, &case.input)?;
+        let opa_decision = opa.decision(&validator, &case.input).await?;
         println!(
             "{} | {} | {} | {}",
             case.name, case.expected, cedar, opa_decision
@@ -150,6 +151,6 @@ async fn main() -> Result<()> {
     if failures > 0 {
         anyhow::bail!("{failures} policy-engine comparison case(s) failed");
     }
-    println!("All {} comparison cases passed.", CASES.len());
+    println!("All {} comparison cases passed.", cases().len());
     Ok(())
 }
