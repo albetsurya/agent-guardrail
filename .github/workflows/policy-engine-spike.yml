@@ -50,6 +50,10 @@ jobs:
           sudo mv /tmp/opa /usr/local/bin/opa
           opa version
 
+      - name: Check Rust formatting
+        working-directory: experiments/policy-engine-comparison
+        run: cargo fmt -- --check
+
       - name: Validate Rego policy
         working-directory: experiments/policy-engine-comparison
         run: opa check --strict policies/agentguardrail.rego
