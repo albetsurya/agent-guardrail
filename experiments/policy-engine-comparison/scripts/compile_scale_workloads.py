@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import tarfile
@@ -24,6 +25,29 @@ def main() -> None:
     version = subprocess.check_output([args.opa, "version"], text=True).strip()
     for size in (10, 100, 1000):
         directory = args.workload_dir / str(size)
+        manifest_path = directory / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        expected_hashes = manifest.get("sha256", {})
+        for key, filename in (
+            ("policy_cedar", "policy.cedar"),
+            ("policy_rego", "policy.rego"),
+            ("requests", "requests.json"),
+        ):
+            actual_hash = hashlib.sha256((directory / filename).read_bytes()).hexdigest()
+            if actual_hash != expected_hashes.get(key):
+                raise RuntimeError(f"{filename} SHA-256 mismatch for workload {size}")
+
+        cedar_source = (directory / "policy.cedar").read_text(encoding="utf-8")
+        rego_source = (directory / "policy.rego").read_text(encoding="utf-8")
+        if cedar_source.count("permit(") != size:
+            raise RuntimeError(f"Cedar policy count mismatch for workload {size}")
+        if rego_source.count("permit contains true if") != size:
+            raise RuntimeError(f"Rego alternative count mismatch for workload {size}")
+        if manifest.get("identity_count") != size or len(manifest.get("identities", [])) != size:
+            raise RuntimeError(f"Manifest identity count mismatch for workload {size}")
+        if manifest.get("case_count") != 7:
+            raise RuntimeError(f"Manifest case count mismatch for workload {size}")
+
         run([args.opa, "check", "--strict", str(directory / "policy.rego")])
 
         bundle = directory / "bundle.tar.gz"
@@ -55,8 +79,6 @@ def main() -> None:
             raise RuntimeError(f"OPA produced an empty Wasm module for workload {size}")
         (directory / "policy.wasm").write_bytes(wasm)
 
-        manifest_path = directory / "manifest.json"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["opa_cli_version"] = version
         manifest["opa_wasm_compile_duration_ns"] = compile_ns
         manifest["opa_wasm_module_bytes"] = len(wasm)
