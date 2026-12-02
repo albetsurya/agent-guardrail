@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** M1/M2/M3 implementation baseline; Step 5 Core scope-change integration in progress and CI pending  
+**Status:** Step 5 implementation complete pending CI verification; native Core integration limited to scope governance  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -55,7 +55,7 @@ agent-guardrail/
 └── .github/workflows/
 ```
 
-The `packages/native` package is included in pnpm workspaces. The Rust workspace is managed by Cargo independently. Do not duplicate the existing CLI or MCP server in Rust.
+The `packages/native` package is included in pnpm workspaces. The Rust workspace is managed by Cargo independently. The native addon is platform-specific; build it for the target OS/architecture with `pnpm native:build`. The Core package build output can include the matching binary under `dist/native`; do not reuse that artifact across platforms. Do not duplicate the existing CLI or MCP server in Rust.
 
 ## 3. Crate responsibilities
 
