@@ -54,7 +54,7 @@ agent-guardrail/
 └── .github/workflows/
 ```
 
-The `packages/native` package is included in pnpm workspaces. The Rust workspace is managed by Cargo independently. Do not duplicate the existing CLI or MCP server in Rust.
+The `packages/native` package is included in pnpm workspaces. It loads the locally built NAPI binary and fails closed when that binary is unavailable. The Rust workspace is managed by Cargo independently. Do not duplicate the existing CLI or MCP server in Rust.
 
 ## 3. Crate responsibilities
 
@@ -78,10 +78,15 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 - Convert evaluator errors/results to stable Node results.
 - Catch Rust errors; never unwind/panic across the native boundary.
 
-### TypeScript native adapter (next integration slice)
-- Load the platform-specific native binary.
-- Expose a small, versioned API to TypeScript Core.
-- Map native-load failures to `NATIVE_ENGINE_UNAVAILABLE`; never silently fall back.
+### `packages/native`
+- Build/copy the platform-specific NAPI binary to the package's `.node` entrypoint.
+- Load the binary on demand and return an explicit `NATIVE_ENGINE_UNAVAILABLE` error if absent or unloadable.
+- No JavaScript fallback is permitted.
+
+### TypeScript Core adapter
+- Normalize typed policy request/response envelopes.
+- Convert native-load and native-response failures into stable Core error codes.
+- Expose a `PolicyEnginePort` for later use by Core application services.
 
 ### Existing TypeScript packages
 - `core`: load canonical state, normalize inputs, call the native adapter, persist decisions/approved transitions.
@@ -173,7 +178,7 @@ The current GitHub Actions pipeline includes:
 - NAPI native library build on Ubuntu, macOS, and Windows.
 
 Still required before release:
-- NAPI load/invocation smoke tests using built `.node` artifacts on each supported OS/architecture.
+- NAPI load/invocation smoke tests using built `.node` artifacts on each supported OS/architecture (now covered by `pnpm native:smoke` in CI).
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
 - Native package smoke tests before release.
 - Platform artifacts and checksums in release bundles.
