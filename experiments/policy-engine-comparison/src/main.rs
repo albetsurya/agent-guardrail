@@ -42,6 +42,13 @@ const CASES: &[Case] = &[
         resource: "private-calendar",
         expected: "DENY",
     },
+    Case {
+        name: "wrong action",
+        principal: "calendar-assistant",
+        action: "calendar.event.delete",
+        resource: "team-calendar",
+        expected: "DENY",
+    },
 ];
 
 fn cedar_decision(policy: &PolicySet, case: Case) -> Result<&'static str> {
