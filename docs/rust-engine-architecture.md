@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Approved architecture baseline  
+**Status:** Approved architecture baseline / M1 domain foundation added; verification pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
