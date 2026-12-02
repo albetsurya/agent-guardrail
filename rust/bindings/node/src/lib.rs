@@ -5,6 +5,7 @@
 
 use ag_domain::EvaluationRequest;
 use napi::{Error, Result, Status};
+use napi_derive::napi;
 
 /// Evaluate a normalized policy request and return the versioned JSON response.
 ///
