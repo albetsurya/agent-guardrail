@@ -132,3 +132,27 @@ pub enum EvaluationOutcome {
     RequireApproval,
     Invalid,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{EvaluationOutcome, EvaluationResponse};
+    use crate::ReasonCode;
+
+    #[test]
+    fn evaluation_response_wire_format_is_stable() {
+        let response = EvaluationResponse::new(
+            EvaluationOutcome::RequireApproval,
+            ReasonCode::ApprovalRequired,
+            "scope.change.requires_human_approval",
+            true,
+            3,
+            Some("SCOPE-1234".to_owned()),
+        );
+
+        let encoded = serde_json::to_string(&response).expect("response serializes");
+        assert_eq!(
+            encoded,
+            r#"{"contract_version":1,"policy_version":1,"outcome":"REQUIRE_APPROVAL","reason_code":"APPROVAL_REQUIRED","explanation_key":"scope.change.requires_human_approval","approval_required":true,"scope_version":3,"proposal_id":"SCOPE-1234"}"#
+        );
+    }
+}
