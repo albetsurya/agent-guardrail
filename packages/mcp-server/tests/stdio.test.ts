@@ -294,10 +294,14 @@ describe('AgentGuardrail MCP stdio server', () => {
       }>(scopeRes);
       expect(scopeAfterMcpAttempts.status).toBe('draft');
       expect(scopeAfterMcpAttempts.in_scope).not.toContain('Stripe checkout');
-      expect(scopeAfterMcpAttempts.pending_proposals).toContainEqual({
-        id: alignBody.proposal.id,
-        status: 'pending_approval',
-      });
+      expect(scopeAfterMcpAttempts.pending_proposals).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: alignBody.proposal.id,
+            status: 'pending_approval',
+          }),
+        ]),
+      );
 
       // Create task, inspect context, progress through verification gate
       const taskRes = await client.callTool('guardrail_plan', {
