@@ -312,17 +312,31 @@ async fn run_benchmark(
                 }
                 schema_validation_samples.push(start.elapsed().as_nanos());
 
-                let start = std::time::Instant::now();
-                for _ in 0..iterations {
-                    let _ = cedar_policy_decision(cedar_policy, cedar_schema, &case.input)?;
-                }
-                cedar_policy_samples.push(start.elapsed().as_nanos());
+                if repetition % 2 == 0 {
+                    let start = std::time::Instant::now();
+                    for _ in 0..iterations {
+                        let _ = cedar_policy_decision(cedar_policy, cedar_schema, &case.input)?;
+                    }
+                    cedar_policy_samples.push(start.elapsed().as_nanos());
 
-                let start = std::time::Instant::now();
-                for _ in 0..iterations {
-                    let _ = opa.policy_decision(&case.input).await?;
+                    let start = std::time::Instant::now();
+                    for _ in 0..iterations {
+                        let _ = opa.policy_decision(&case.input).await?;
+                    }
+                    opa_policy_samples.push(start.elapsed().as_nanos());
+                } else {
+                    let start = std::time::Instant::now();
+                    for _ in 0..iterations {
+                        let _ = opa.policy_decision(&case.input).await?;
+                    }
+                    opa_policy_samples.push(start.elapsed().as_nanos());
+
+                    let start = std::time::Instant::now();
+                    for _ in 0..iterations {
+                        let _ = cedar_policy_decision(cedar_policy, cedar_schema, &case.input)?;
+                    }
+                    cedar_policy_samples.push(start.elapsed().as_nanos());
                 }
-                opa_policy_samples.push(start.elapsed().as_nanos());
             }
             for repetition in 0..repetitions {
                 // Samples are batch durations, not per-request tail-latency observations.
