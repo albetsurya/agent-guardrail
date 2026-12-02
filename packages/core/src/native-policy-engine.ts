@@ -88,18 +88,13 @@ function isPolicyResponse(value: unknown): value is NativePolicyResponse {
  * The native module is loaded explicitly and fails closed when its platform
  * binary is missing. No TypeScript policy fallback is provided.
  */
-export function createNativePolicyEngine(
-  loadModule: NativeModuleLoader = loadNativeEngine,
-): PolicyEnginePort {
+export function createNativePolicyEngine(loadModule: NativeModuleLoader = loadNativeEngine): PolicyEnginePort {
   let native: NativePolicyModule;
   try {
     native = loadModule();
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'Unknown native module load error.';
-    throw new GuardrailError(
-      `Rust policy engine is unavailable: ${detail}`,
-      'NATIVE_ENGINE_UNAVAILABLE',
-    );
+    throw new GuardrailError(`Rust policy engine is unavailable: ${detail}`, 'NATIVE_ENGINE_UNAVAILABLE');
   }
 
   return {
