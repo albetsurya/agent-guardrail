@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending  
+**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator CI-verified; M3 NAPI binding implemented, CI verification pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -42,8 +42,7 @@ agent-guardrail/
 ├── packages/
 │   ├── core/                 # Existing TS domain and application services
 │   ├── cli/                  # Existing agent-guard CLI
-│   ├── mcp-server/           # Existing MCP adapter
-│   └── native/               # NAPI-RS JS package/loader and TypeScript types
+│   └── mcp-server/           # Existing MCP adapter
 ├── rust/
 │   ├── Cargo.toml            # Cargo workspace
 │   ├── crates/
@@ -79,10 +78,10 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 - Convert evaluator errors/results to stable Node results.
 - Catch Rust errors; never unwind/panic across the native boundary.
 
-### `packages/native`
-- JS package entrypoint and TypeScript declarations.
+### TypeScript native adapter (next integration slice)
 - Load the platform-specific native binary.
 - Expose a small, versioned API to TypeScript Core.
+- Map native-load failures to `NATIVE_ENGINE_UNAVAILABLE`; never silently fall back.
 
 ### Existing TypeScript packages
 - `core`: load canonical state, normalize inputs, call the native adapter, persist decisions/approved transitions.
@@ -101,7 +100,7 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 
 ## 5. Contract
 
-Use a versioned JSON-compatible contract. The initial NAPI surface may accept and return JSON strings to minimize cross-language shape ambiguity; benchmark before optimizing to direct NAPI objects.
+Use a versioned JSON-compatible contract. The initial NAPI surface accepts and returns JSON strings to minimize cross-language shape ambiguity; benchmark before optimizing to direct NAPI objects.
 
 Minimum request fields:
 - `contract_version`
@@ -168,10 +167,13 @@ Performance:
 
 ## 10. CI and release
 
-Extend the current GitHub Actions pipeline with:
+The current GitHub Actions pipeline includes:
 - Rust stable toolchain setup.
 - Cargo fmt, clippy, and test checks.
-- NAPI native build/test matrix.
+- NAPI native library build on Ubuntu, macOS, and Windows.
+
+Still required before release:
+- NAPI load/invocation smoke tests using built `.node` artifacts on each supported OS/architecture.
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
 - Native package smoke tests before release.
 - Platform artifacts and checksums in release bundles.
