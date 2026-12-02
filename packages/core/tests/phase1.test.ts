@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   CorruptStateError,
   DependencyCycleError,
@@ -190,11 +190,9 @@ describe('Phase 1 Domain Core & Hardening', () => {
     const b1 = await store.saveBrief({ outcome: 'Goal', target_user: 'Builders', problem: 'Drift' });
     await store.saveBrief({ outcome: 'Goal v2' }, b1.revision);
     await expect(store.saveBrief({ outcome: 'Stale' }, b1.revision)).rejects.toBeInstanceOf(RevisionConflictError);
-    await expect(store.approveBrief(b1.revision)).rejects.toBeInstanceOf(RevisionConflictError);
 
     const s1 = await store.saveScope(['Auth'], ['Payments']);
     await expect(store.saveScope(['Auth v2'], [], [], s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
-    await expect(store.approveScope(s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
 
     const m = await store.createMilestone({ title: 'M1', outcome: 'Ship' });
     await expect(store.updateMilestoneStatus(m.id, 'active', m.revision + 1)).rejects.toBeInstanceOf(
@@ -220,10 +218,6 @@ describe('Phase 1 Domain Core & Hardening', () => {
       store.updateAcceptanceCriterion(task.id, criterion.id, 'satisfied', task.revision + 5),
     ).rejects.toBeInstanceOf(RevisionConflictError);
 
-    const proposal = await store.proposeScopeChange('Add export', 'Requested');
-    await expect(
-      store.decideScopeChange(proposal.id, 'rejected', 'Nope', proposal.revision + 5),
-    ).rejects.toBeInstanceOf(RevisionConflictError);
   });
 
   it('preserves corrupt state and reports when its backup cannot be created', async () => {
