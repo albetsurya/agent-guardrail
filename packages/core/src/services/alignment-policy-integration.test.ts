@@ -103,12 +103,16 @@ describe('AlignmentService Rust policy integration', () => {
   it('fails closed when Rust denies the apply transition and leaves canonical state unchanged', async () => {
     await store.saveScope(['Authentication'], ['Payments']);
     await store.approveScope();
-    const policy = engineWith((request) => ({
-      ...allowed(request),
-      outcome: 'DENY',
-      reason_code: 'STALE_SCOPE_REVISION',
-      explanation_key: 'scope.revision.stale',
-    }));
+    const policy = engineWith((request) =>
+      request.operation === 'apply_scope_change'
+        ? {
+            ...allowed(request),
+            outcome: 'DENY',
+            reason_code: 'STALE_SCOPE_REVISION',
+            explanation_key: 'scope.revision.stale',
+          }
+        : allowed(request),
+    );
     const alignment = new AlignmentService(store.storage, policy);
     const proposal = await alignment.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
 
@@ -122,10 +126,11 @@ describe('AlignmentService Rust policy integration', () => {
   it('rejects a mismatched Rust response before any protected state mutation', async () => {
     await store.saveScope(['Authentication'], ['Payments']);
     await store.approveScope();
-    const policy = engineWith((request) => ({
-      ...allowed(request),
-      scope_version: request.scope_version + 1,
-    }));
+    const policy = engineWith((request) =>
+      request.operation === 'apply_scope_change'
+        ? { ...allowed(request), scope_version: request.scope_version + 1 }
+        : allowed(request),
+    );
     const alignment = new AlignmentService(store.storage, policy);
     const proposal = await alignment.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
 
