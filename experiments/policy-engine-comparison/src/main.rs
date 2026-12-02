@@ -806,7 +806,21 @@ async fn main() -> Result<()> {
                 .and_then(|index| args.get(index + 1))
                 .map(String::as_str)
                 .unwrap_or("build/scale-workloads");
-            run_scale_benchmark(scale_dir, &cedar_schema, &validator, iterations, repetitions).await?;
+            let scale_iterations = args
+                .iter()
+                .position(|arg| arg == "--scale-iterations")
+                .and_then(|index| args.get(index + 1))
+                .map(|value| value.parse::<usize>())
+                .transpose()?
+                .unwrap_or(10_000);
+            run_scale_benchmark(
+                scale_dir,
+                &cedar_schema,
+                &validator,
+                scale_iterations,
+                repetitions,
+            )
+            .await?;
         }
     }
     Ok(())
