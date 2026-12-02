@@ -7,12 +7,8 @@
     "actions": {
       "calendar.event.create": {
         "appliesTo": {
-          "principalTypes": [
-            "Agent"
-          ],
-          "resourceTypes": [
-            "Calendar"
-          ],
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Calendar"],
           "context": {
             "type": "Record",
             "attributes": {
@@ -29,12 +25,8 @@
       },
       "calendar.event.delete": {
         "appliesTo": {
-          "principalTypes": [
-            "Agent"
-          ],
-          "resourceTypes": [
-            "Calendar"
-          ],
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Calendar"],
           "context": {
             "type": "Record",
             "attributes": {
