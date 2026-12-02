@@ -170,3 +170,20 @@ The current idempotency store is intentionally bounded to the most recent 200 co
 - **Hostile filesystem races:** path-based Node.js checks and the cooperative lock do not eliminate races against another process running as the same OS user. The product remains explicitly not an OS sandbox.
 
 No claim is made that replay protection, cryptographic human identity, remote approval, crash-atomic multi-file transactions, or universal execution enforcement is solved by this step.
+
+
+## Step 5 — Rust policy evaluator in the Core decision path
+
+The NAPI-RS binding and strict TypeScript adapter are now connected to the Core alignment service for two operations: scope-proposal creation and approved scope-change application.
+
+Core remains the trusted application boundary:
+- It loads the current scope and proposal from canonical storage while holding the existing write lock.
+- It constructs normalized, versioned evaluator input from those persisted records; callers do not supply evaluator state or approval fields.
+- For an approved transition, Core obtains process-owned TTY confirmation before constructing the consistency-only `ApprovalAttestation` internally.
+- Rust evaluates the exact proposal ID/revision and scope version. Core verifies the response contract/policy versions, outcome, scope version, and proposal ID before writing canonical state.
+- Native load errors, malformed responses, version mismatches, policy denials, and `REQUIRE_APPROVAL` fail closed. There is no JavaScript policy fallback.
+- Core remains solely responsible for approval workflow, locking, persistence, and audit. Rust `ALLOW` is policy clearance only.
+
+Regression coverage verifies that policy denial, mismatched response context, and terminal approval denial leave the pending proposal and scope unchanged. The NAPI smoke test exercises approved application context, missing approval, stale proposal revision, and stale scope revision through the compiled native module.
+
+This integration does not add cryptographic human identity proof, crash-atomic multi-file persistence, general tool/action classification, or external execution enforcement. Generic action evaluation remains fail-closed under contract v1. The two-file proposal/scope write remains a documented crash-consistency gap.
