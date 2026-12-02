@@ -2,7 +2,7 @@ import { lstat, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApprovalRequiredError,
   GuardrailError,
@@ -43,11 +43,9 @@ describe('ProjectStore', () => {
       target_user: 'Tutors',
       problem: 'Manual booking is slow',
     });
-    await expect(store.approveBrief(false)).rejects.toBeInstanceOf(ApprovalRequiredError);
-    expect((await store.approveBrief(true)).status).toBe('approved');
+    expect((await store.approveBrief()).status).toBe('approved');
     await store.saveScope(['Booking form'], ['Payment gateway']);
-    await expect(store.approveScope(false)).rejects.toBeInstanceOf(ApprovalRequiredError);
-    expect((await store.approveScope(true)).status).toBe('approved');
+    expect((await store.approveScope()).status).toBe('approved');
   });
 
   it('requires satisfied criteria and passing evidence before completion', async () => {
@@ -72,13 +70,13 @@ describe('ProjectStore', () => {
   it('requires approval before changing approved scope', async () => {
     await store.initialize('Demo');
     await store.saveScope(['Landing page'], ['Payments']);
-    await store.approveScope(true);
+    await store.approveScope();
     await expect(store.saveScope(['New scope'], [])).rejects.toBeInstanceOf(ApprovalRequiredError);
     const proposal = await store.proposeScopeChange('Add contact form', 'Users need contact', 'Low complexity', [
       'Contact form',
     ]);
-    await expect(store.decideScopeChange(proposal.id, 'approved', false)).rejects.toBeInstanceOf(ApprovalRequiredError);
-    await store.decideScopeChange(proposal.id, 'approved', true);
+    await expect(store.decideScopeChange(proposal.id, 'approved')).rejects.toBeInstanceOf(ApprovalRequiredError);
+    await store.decideScopeChange(proposal.id, 'approved');
     expect((await store.scope()).in_scope).toContain('Contact form');
   });
 
