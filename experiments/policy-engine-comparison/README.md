@@ -28,7 +28,7 @@ Both engine adapters first validate the same request against `schemas/authorizat
 
 The Cedar path additionally parses `schemas/cedar-schema.json` and supplies that schema to `Context::from_json_value` and `Request::new`. This exercises Cedar's native action/context/request schema checks. The OPA policy contains defensive type and required-field guards as a second line of defense. OPA's `opa check --strict` remains static Rego validation, not request-time schema validation.
 
-The corpus covers five valid policy cases (permit, unknown principal, explicit deny-overrides-permit, wrong resource, wrong action) and four malformed-request cases (missing action id, wrong principal type, unexpected top-level field, missing tenant). The process exits non-zero if either engine disagrees with the expected result or with the other engine.
+The corpus covers five valid policy cases (permit, unknown principal, explicit deny-overrides-permit, wrong resource, wrong action) and four malformed-request cases (missing action id, wrong principal type, unexpected top-level field, missing tenant). Additional adversarial probes verify that Cedar rejects a wrong-typed context attribute and an entity attribute absent from its schema, and that an undefined OPA entrypoint is surfaced as an error/non-decision rather than converted into DENY. The process exits non-zero if either engine disagrees with the expected result or with the other engine, or if either malformed-data probe is unexpectedly accepted.
 
 ## What this spike can and cannot establish
 
