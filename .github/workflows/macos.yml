@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   macos:
-    name: Checks (macos-latest)
-    runs-on: macos-latest
+    name: Checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
