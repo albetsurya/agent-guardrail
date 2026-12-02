@@ -116,16 +116,19 @@ export function createNativePolicyEngine(loadModule: NativeModuleLoader = loadNa
     (engineInfo as Record<string, unknown>).contract_version !== POLICY_CONTRACT_VERSION ||
     (engineInfo as Record<string, unknown>).policy_version !== POLICY_ENGINE_VERSION
   ) {
-    throw new GuardrailError('Rust policy engine version is incompatible with this Core contract.', 'NATIVE_ENGINE_ERROR');
+    throw new GuardrailError(
+      'Rust policy engine version is incompatible with this Core contract.',
+      'NATIVE_ENGINE_ERROR',
+    );
   }
 
   return {
     evaluate(request) {
-      if (
-        request.contract_version !== POLICY_CONTRACT_VERSION ||
-        request.policy_version !== POLICY_ENGINE_VERSION
-      ) {
-        throw new GuardrailError('Core attempted to submit an unsupported policy contract version.', 'NATIVE_ENGINE_ERROR');
+      if (request.contract_version !== POLICY_CONTRACT_VERSION || request.policy_version !== POLICY_ENGINE_VERSION) {
+        throw new GuardrailError(
+          'Core attempted to submit an unsupported policy contract version.',
+          'NATIVE_ENGINE_ERROR',
+        );
       }
 
       let responseJson: string;
@@ -146,10 +149,7 @@ export function createNativePolicyEngine(loadModule: NativeModuleLoader = loadNa
       if (!isPolicyResponse(parsed)) {
         throw new GuardrailError('Rust policy engine returned an invalid response contract.', 'NATIVE_ENGINE_ERROR');
       }
-      if (
-        parsed.contract_version !== POLICY_CONTRACT_VERSION ||
-        parsed.policy_version !== POLICY_ENGINE_VERSION
-      ) {
+      if (parsed.contract_version !== POLICY_CONTRACT_VERSION || parsed.policy_version !== POLICY_ENGINE_VERSION) {
         throw new GuardrailError('Rust policy engine response version mismatch.', 'NATIVE_ENGINE_ERROR');
       }
       return parsed;
