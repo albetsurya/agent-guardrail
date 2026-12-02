@@ -96,7 +96,7 @@ mod tests {
     use super::*;
     use crate::{
         ApprovalAttestation, ApprovalDecision, ApprovalSource, EvaluationRequest, PolicyOperation,
-        ProposalContext, ProposalStatus,
+        ProposalContext, ProposalStatus, ScopeStatus,
     };
 
     fn request() -> EvaluationRequest {
