@@ -1,0 +1,135 @@
+name: Policy Engine Comparison Spike
+
+on:
+  push:
+    paths:
+      - "experiments/policy-engine-comparison/**"
+      - ".github/workflows/policy-engine-spike.yml"
+  pull_request:
+    paths:
+      - "experiments/policy-engine-comparison/**"
+      - ".github/workflows/policy-engine-spike.yml"
+  workflow_dispatch:
+    inputs:
+      run_benchmark:
+        description: "Run the opt-in warm benchmark after correctness checks"
+        required: false
+        type: boolean
+        default: false
+      iterations:
+        description: "Evaluations per benchmark sample"
+        required: false
+        type: number
+        default: 100000
+      repetitions:
+        description: "Independent benchmark repetitions"
+        required: false
+        type: number
+        default: 10
+      scale_iterations:
+        description: "Evaluations per scale-workload sample"
+        required: false
+        type: number
+        default: 10000
+
+concurrency:
+  group: policy-engine-spike-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Cedar vs OPA-Wasm (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pinned OPA CLI
+        id: opa-version
+        shell: bash
+        run: |
+          curl -fsSL https://openpolicyagent.org/downloads/v1.23.0/opa_linux_amd64_static -o /tmp/opa
+          echo "5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a  /tmp/opa" | sha256sum --check
+          chmod +x /tmp/opa
+          sudo mv /tmp/opa /usr/local/bin/opa
+          opa version
+          echo "version=$(opa version | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Capture benchmark toolchain metadata
+        id: rust-version
+        working-directory: experiments/policy-engine-comparison
+        run: |
+          echo "version<<EOF" >> "$GITHUB_OUTPUT"
+          rustc --version --verbose >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Check Rust formatting
+        working-directory: experiments/policy-engine-comparison
+        run: cargo fmt -- --check
+
+      - name: Validate Rego policy
+        working-directory: experiments/policy-engine-comparison
+        run: opa check --strict policies/agentguardrail.rego
+
+      - name: Build OPA policy bundle
+        working-directory: experiments/policy-engine-comparison
+        run: |
+          mkdir -p build
+          opa build -t wasm -e agentguardrail/authz/decision -e agentguardrail/authz/undefined_probe -o build/agentguardrail.tar.gz policies/agentguardrail.rego
+          tar -xzf build/agentguardrail.tar.gz -C build
+          test -s build/policy.wasm
+
+      - name: Generate deterministic scale workloads
+        working-directory: experiments/policy-engine-comparison
+        run: python3 scripts/generate_scale_workloads.py --output-dir build/scale-workloads
+
+      - name: Validate and compile scale Rego workloads
+        working-directory: experiments/policy-engine-comparison
+        run: python3 scripts/compile_scale_workloads.py --workload-dir build/scale-workloads
+
+      - name: Compare Cedar and OPA-Wasm decisions
+        working-directory: experiments/policy-engine-comparison
+        run: cargo run --release -- build/policy.wasm
+
+      - name: Verify scaled Cedar and OPA-Wasm decisions
+        working-directory: experiments/policy-engine-comparison
+        run: cargo run --release -- build/policy.wasm --scale-check --scale-dir build/scale-workloads
+
+      - name: Capture generated Cargo.lock hash
+        id: cargo-lock
+        working-directory: experiments/policy-engine-comparison
+        run: echo "sha256=$(sha256sum Cargo.lock | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Run PR scale benchmark
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'experiment/policy-engine-comparison'
+        working-directory: experiments/policy-engine-comparison
+        env:
+          RUSTC_VERSION: ${{ steps.rust-version.outputs.version }}
+          OPA_VERSION: ${{ steps.opa-version.outputs.version }}
+          CARGO_LOCK_SHA256: ${{ steps.cargo-lock.outputs.sha256 }}
+        run: cargo run --release -- build/policy.wasm --scale-benchmark --scale-dir build/scale-workloads --scale-iterations 10000 --repetitions 5
+
+      - name: Run opt-in warm benchmark
+        if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
+        working-directory: experiments/policy-engine-comparison
+        env:
+          RUSTC_VERSION: ${{ steps.rust-version.outputs.version }}
+          OPA_VERSION: ${{ steps.opa-version.outputs.version }}
+          CARGO_LOCK_SHA256: ${{ steps.cargo-lock.outputs.sha256 }}
+        run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations }}" --repetitions "${{ inputs.repetitions }}" --scale-benchmark --scale-dir build/scale-workloads --scale-iterations "${{ inputs.scale_iterations }}"
+
+      - name: Upload benchmark results
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_benchmark) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'experiment/policy-engine-comparison')
+        uses: actions/upload-artifact@v4
+        with:
+          name: policy-engine-benchmark-results
+          path: |
+            experiments/policy-engine-comparison/build/benchmark-results.json
+            experiments/policy-engine-comparison/build/scale-benchmark-results.json
+          if-no-files-found: error
