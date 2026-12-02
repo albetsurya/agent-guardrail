@@ -1,6 +1,6 @@
 use anyhow::{Context as _, Result};
 use cedar_policy::{Authorizer, Context, Decision, Entities, PolicySet, Request, Schema};
-use jsonschema::{Draft, JSONSchema};
+use jsonschema::{Draft, Validator};
 use opa_wasm::{wasmtime, DefaultContext, Policy, Runtime};
 use serde_json::{json, Value};
 use std::{env, fs};
@@ -33,7 +33,7 @@ fn field<'a>(value: &'a Value, path: &[&str]) -> Result<&'a str> {
     current.as_str().with_context(|| format!("field {} must be a string", path.join(".")))
 }
 
-fn validate_input(validator: &JSONSchema, input: &Value) -> bool {
+fn validate_input(validator: &Validator, input: &Value) -> bool {
     validator.is_valid(input)
 }
 
@@ -123,9 +123,9 @@ async fn main() -> Result<()> {
             .context("read shared request JSON Schema")?,
     )
     .context("parse shared request JSON Schema")?;
-    let validator = JSONSchema::options()
+    let validator = jsonschema::options()
         .with_draft(Draft::Draft202012)
-        .compile(&request_schema)
+        .build(&request_schema)
         .context("compile shared request JSON Schema")?;
 
     let wasm_path = env::args()
