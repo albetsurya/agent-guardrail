@@ -514,13 +514,13 @@ export function createServer(): McpServer {
           { summary, next_action, completed, blockers, files_changed, checks },
           () =>
             store().createHandoff({
-            summary,
-            nextAction: next_action,
-            ...(completed === undefined ? {} : { completed }),
-            ...(blockers === undefined ? {} : { blockers }),
-            ...(files_changed === undefined ? {} : { filesChanged: files_changed }),
-            ...(checks === undefined ? {} : { checks }),
-          }),
+              summary,
+              nextAction: next_action,
+              ...(completed === undefined ? {} : { completed }),
+              ...(blockers === undefined ? {} : { blockers }),
+              ...(files_changed === undefined ? {} : { filesChanged: files_changed }),
+              ...(checks === undefined ? {} : { checks }),
+            }),
         ),
       ),
   );
