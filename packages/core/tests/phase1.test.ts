@@ -256,12 +256,9 @@ describe('Phase 1 Domain Core & Hardening', () => {
   it('holds the write lock across the human approval prompt to prevent TOCTOU mutation', async () => {
     await store.saveScope(['Authentication'], ['Payments']);
     const approvedScope = await store.approveScope();
-    const proposal = await store.proposeScopeChange(
-      'Add reporting',
-      'TOCTOU regression',
-      'Adds reporting capability',
-      ['Reporting dashboard'],
-    );
+    const proposal = await store.proposeScopeChange('Add reporting', 'TOCTOU regression', 'Adds reporting capability', [
+      'Reporting dashboard',
+    ]);
 
     let signalApprovalEntered!: () => void;
     const approvalEntered = new Promise<void>((resolve) => {
@@ -280,11 +277,9 @@ describe('Phase 1 Domain Core & Hardening', () => {
     await approvalEntered;
 
     let competingWriteFinished = false;
-    const competingWrite = store
-      .saveBrief({ outcome: 'Concurrent mutation attempt' })
-      .then(() => {
-        competingWriteFinished = true;
-      });
+    const competingWrite = store.saveBrief({ outcome: 'Concurrent mutation attempt' }).then(() => {
+      competingWriteFinished = true;
+    });
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(competingWriteFinished).toBe(false);
 
@@ -560,27 +555,19 @@ describe('Phase 1 Domain Core & Hardening', () => {
       acceptanceCriteria: ['Single task exists'],
       verificationPlan: ['List tasks'],
     };
-    const first = await store.withIdempotency('create_task', 'retry-key-1', request, () =>
-      store.createTask(request),
-    );
-    const second = await store.withIdempotency('create_task', 'retry-key-1', request, () =>
-      store.createTask(request),
-    );
+    const first = await store.withIdempotency('create_task', 'retry-key-1', request, () => store.createTask(request));
+    const second = await store.withIdempotency('create_task', 'retry-key-1', request, () => store.createTask(request));
     expect(second.id).toBe(first.id);
     expect(await store.listTasks()).toHaveLength(1);
 
     await expect(
-      store.withIdempotency(
-        'create_task',
-        '   ',
-        { title: 'Invalid key' },
-        () =>
-          store.createTask({
-            title: 'Invalid key',
-            objective: 'Rejected',
-            acceptanceCriteria: ['Rejected'],
-            verificationPlan: ['Rejected'],
-          }),
+      store.withIdempotency('create_task', '   ', { title: 'Invalid key' }, () =>
+        store.createTask({
+          title: 'Invalid key',
+          objective: 'Rejected',
+          acceptanceCriteria: ['Rejected'],
+          verificationPlan: ['Rejected'],
+        }),
       ),
     ).rejects.toBeInstanceOf(ValidationError);
   });
@@ -590,9 +577,9 @@ describe('Phase 1 Domain Core & Hardening', () => {
     const malformed = '{"create_task:broken": ';
     await writeFile(idempotencyPath, malformed, 'utf8');
 
-    await expect(store.withIdempotency('create_task', 'broken', {}, async () => 'should not run')).rejects.toBeInstanceOf(
-      CorruptStateError,
-    );
+    await expect(
+      store.withIdempotency('create_task', 'broken', {}, async () => 'should not run'),
+    ).rejects.toBeInstanceOf(CorruptStateError);
     expect(await readFile(idempotencyPath, 'utf8')).toBe(malformed);
 
     await writeFile(idempotencyPath, '[]', 'utf8');
