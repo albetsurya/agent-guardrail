@@ -107,3 +107,15 @@ This is a real API-level trust gap even though the Rust evaluator is pure and th
 
 An in-process Core operation that reads from the actual process TTY is a workflow boundary, not a defense against arbitrary code execution in the same process or a compromised host. The local MVP must document that limitation. Stronger human identity assurance requires an independently authenticated approval surface or OS-backed identity mechanism; a signed receipt alone only authenticates the issuer.
 
+## Implementation status
+
+The first Core API hardening slice is implemented on branch `feat/core-owned-approval-boundary`:
+
+- Public `ProjectStore` approval methods no longer accept `userConfirmed` booleans.
+- Brief and scope approval, plus scope-proposal decisions, call a Core-internal terminal confirmation function.
+- The confirmation function reads process-owned `stdin`/`stdout`, requires both streams to be TTYs, and fails closed otherwise.
+- The CLI delegates confirmation to Core rather than passing `true` as an authorization claim.
+- Core service tests mock the internal prompt boundary to test state transitions; the prompt itself remains unexported from the package root.
+
+This closes the specific caller-controlled boolean path. It does not provide cryptographic proof of human identity, defend against malicious code executing in the same process, or solve multi-user remote approval. Those remain explicit limitations and future work. The branch is awaiting CI and review; no PR has been merged.
+
