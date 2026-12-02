@@ -8,6 +8,7 @@ vi.mock('../src/approval.js', () => ({
   requireCoreTerminalApproval: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { requireCoreTerminalApproval } from '../src/approval.js';
 import {
   CorruptStateError,
   DependencyCycleError,
@@ -250,6 +251,52 @@ describe('Phase 1 Domain Core & Hardening', () => {
       in_scope: ['Authentication', 'Reporting dashboard'],
       version: baseline.version + 1,
     });
+  });
+
+  it('holds the write lock across the human approval prompt to prevent TOCTOU mutation', async () => {
+    await store.saveScope(['Authentication'], ['Payments']);
+    const approvedScope = await store.approveScope();
+    const proposal = await store.proposeScopeChange(
+      'Add reporting',
+      'TOCTOU regression',
+      'Adds reporting capability',
+      ['Reporting dashboard'],
+    );
+
+    let signalApprovalEntered!: () => void;
+    const approvalEntered = new Promise<void>((resolve) => {
+      signalApprovalEntered = resolve;
+    });
+    let releaseApproval!: () => void;
+    const approvalGate = new Promise<void>((resolve) => {
+      releaseApproval = resolve;
+    });
+    vi.mocked(requireCoreTerminalApproval).mockImplementationOnce(async () => {
+      signalApprovalEntered();
+      await approvalGate;
+    });
+
+    const decision = store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision);
+    await approvalEntered;
+
+    let competingWriteFinished = false;
+    const competingWrite = store
+      .saveBrief({ outcome: 'Concurrent mutation attempt' })
+      .then(() => {
+        competingWriteFinished = true;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(competingWriteFinished).toBe(false);
+
+    releaseApproval();
+    await Promise.all([decision, competingWrite]);
+    expect(competingWriteFinished).toBe(true);
+    expect(await store.scope()).toMatchObject({
+      status: 'approved',
+      version: approvedScope.version + 1,
+      in_scope: ['Authentication', 'Reporting dashboard'],
+    });
+    expect((await store.brief()).outcome).toBe('Concurrent mutation attempt');
   });
 
   it('serializes concurrent approval attempts and prevents proposal replay', async () => {
