@@ -175,6 +175,46 @@ The same-commit repeat preserves the qualitative result—OPA-Wasm wins every te
 
 Use Run #188 and Run #190 together as two observations, not as a pooled production estimate. A controlled runner with recorded CPU/RAM/kernel, more independent repetitions, and request-level timing is still required. All previous limitations remain: synthetic simple predicates, batch-derived percentiles, no cold process startup, RSS, concurrency, policy update cost, or production-shaped entity/context graph.
 
+### Additional same-commit replication — Run #191
+
+**Status:** Completed successfully on 2026-12-02 against commit `6e7d5cc384446a96d93f02b89db311f32b38219f`. GitHub Actions run [46876845552](https://github.com/albetsurya/agent-guardrail/actions/runs/46876845552); artifact `policy-engine-benchmark-results`, ID `15601793279`, SHA-256 `21359c168205308cba4d458fdac8c73eedf08b7bd9c4c9118f7894c8fd3685f1`. The fixture corpus and all 21 scale correctness decisions passed before timing; per-size OPA compilation, scale benchmark, and artifact upload succeeded.
+
+Methodology and runner metadata matched Runs #188 and #190: Linux x86_64 GitHub-hosted runner, available parallelism 4, Rust `1.100.1`, OPA CLI `1.23.0`, 1,000 warmups per case, 10,000 evaluations per sample, five repetitions, and seven cases per workload.
+
+#### Warm evaluation summary
+
+Arithmetic means across the seven cases; throughput is the arithmetic mean of per-case throughput values.
+
+| Policies | Cedar policy-only | OPA-Wasm policy-only | OPA advantage | Cedar end-to-end | OPA-Wasm end-to-end |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 13.21 µs/op (75,767 ops/s) | 3.90 µs/op (256,892 ops/s) | 3.39× | 13.60 µs/op (73,627 ops/s) | 4.13 µs/op (242,341 ops/s) |
+| 100 | 59.68 µs/op (16,757 ops/s) | 10.82 µs/op (92,499 ops/s) | 5.52× | 60.15 µs/op (16,627 ops/s) | 11.03 µs/op (90,740 ops/s) |
+| 1,000 | 541.27 µs/op (1,848 ops/s) | 81.91 µs/op (12,211 ops/s) | 6.61× | 541.68 µs/op (1,846 ops/s) | 82.54 µs/op (12,120 ops/s) |
+
+OPA-Wasm was faster in all seven request cases at all three scales. Per-case policy-only speedup ranged from 3.27×–3.44× at 10 rules, 5.31×–5.77× at 100 rules, and 6.46×–6.72× at 1,000 rules.
+
+#### Construction measurements
+
+| Policies | Cedar parse | Wasm read | Wasmtime engine create | Wasm module compile | OPA runtime init | OPA policy data init | OPA CLI Rego compile |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 0.337 ms | 0.026 ms | 0.017 ms | 44.212 ms | 0.175 ms | 0.007 ms | 21.214 ms |
+| 100 | 1.577 ms | 0.019 ms | 0.020 ms | 40.354 ms | 0.165 ms | 0.005 ms | 28.033 ms |
+| 1,000 | 19.780 ms | 0.040 ms | 0.023 ms | 178.910 ms | 0.172 ms | 0.006 ms | 103.524 ms |
+
+OPA CLI Rego-to-Wasm compilation is a separate build-time stage, not runtime module loading. The Wasmtime module compilation figures are measured separately from engine creation, runtime initialization, and policy-data initialization.
+
+#### Three-run interpretation
+
+Runs #188, #190, and #191 all passed the same 21-case scale correctness gate, and OPA-Wasm was faster in every measured request case in all three runs. However, arithmetic-mean policy-only speedups differed:
+
+| Policies | Run #188 | Run #190 | Run #191 |
+|---:|---:|---:|---:|
+| 10 | 3.52× | 3.81× | 3.39× |
+| 100 | 5.38× | 6.95× | 5.52× |
+| 1,000 | 5.89× | 8.04× | 6.61× |
+
+The qualitative result is consistent, but the ratios vary materially across hosted runs. In particular, Run #190 is an unusually strong OPA-Wasm result relative to the other two. Do not pool these values into a production estimate or present a single speedup as stable. The experiment supports continuing OPA-Wasm evaluation for warm throughput, but cannot decide the engine architecture. Controlled hardware, more repetitions, process-level startup/RSS, concurrency, request-level latency, and representative policies/entities remain necessary.
+
 ## 8. Known limitations
 
 
