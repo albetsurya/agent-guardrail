@@ -33,7 +33,7 @@ AgentGuardrail explicitly separates verification claims from locally observed ex
 ## Approval boundaries
 - The MCP server is not a trusted human-interaction surface. It must not accept caller-supplied booleans, strings, or other claims as proof that a person approved a change.
 - MCP cannot approve a project brief, initial scope, or any scope-change decision. The approval actions fail closed with `APPROVAL_REQUIRED` and do not mutate project state.
-- Use the interactive AgentGuardrail CLI to obtain human approval. The CLI confirmation is an interactive workflow safeguard; it is not cryptographic proof of identity or protection against a compromised local process.
+- Use the interactive AgentGuardrail CLI to obtain human approval. Every approval path, including the initial kickoff flow, must require a TTY; piped/non-interactive input may create drafts but must never approve them. The CLI confirmation is an interactive workflow safeguard, not cryptographic proof of identity or protection against a compromised local process.
 - Core approval methods remain internal application APIs. Any future non-CLI approval integration must introduce a trusted, host-mediated approval channel and must not reuse an untrusted caller-supplied attestation.
 - Destructive commands, migrations, deployments, publishing, pushes and remote writes require explicit user approval through the host's permission model.
 - Do not imply that MCP can prevent all file edits or shell actions. Platform-native hooks and permissions vary. Strong enforcement requires host-native approval controls where available.
