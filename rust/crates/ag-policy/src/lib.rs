@@ -39,20 +39,20 @@ pub fn evaluate(request: &EvaluationRequest) -> EvaluationResponse {
         );
     }
 
-    if let Some(expected) = request.expected_scope_version {
-        if expected != request.scope_version {
-            return response(
-                EvaluationOutcome::Deny,
-                ReasonCode::StaleScopeRevision,
-                "scope.revision.stale",
-                false,
-                request.scope_version,
-                request
-                    .proposal
-                    .as_ref()
-                    .map(|proposal| proposal.proposal_id.clone()),
-            );
-        }
+    if request
+        .expected_scope_version
+        .is_some_and(|expected| expected != request.scope_version)
+    {
+        return response(
+            EvaluationOutcome::Deny,
+            ReasonCode::StaleScopeRevision,
+            "scope.revision.stale",
+            false,
+            request
+                .proposal
+                .as_ref()
+                .map(|proposal| proposal.proposal_id.clone()),
+        );
     }
 
     match request.operation {
