@@ -233,7 +233,8 @@ export function createServer(): McpServer {
   server.registerTool(
     'guardrail_project',
     {
-      description: 'Initialize a project or draft the project brief and MVP scope boundary. Approval is intentionally unavailable through MCP; use the interactive CLI.',
+      description:
+        'Initialize a project or draft the project brief and MVP scope boundary. Approval is intentionally unavailable through MCP; use the interactive CLI.',
       inputSchema: z.object({
         action: z.enum(['initialize', 'save_brief', 'approve_brief', 'save_scope', 'approve_scope']),
         name: z.string().min(1).max(100).optional(),
