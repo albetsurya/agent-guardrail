@@ -88,48 +88,58 @@ Keep the number of repetitions and evaluations per sample identical across engin
 - [x] Results are explicitly described as synthetic policy-count scaling, not production capacity.
 - [x] Opt-in warm scale benchmark executed successfully in PR CI (Run #180; results documented below). Independent review of the methodology and interpretation remains a follow-up.
 
-## 7. Executed benchmark results (2026-12-02)
+## 7. Executed benchmark results
 
-**Status:** PR scale benchmark completed successfully in GitHub Actions run [46834138467](https://github.com/albetsurya/agent-guardrail/actions/runs/46834138467), commit `9fce94a759b73a98180d2e5b3f0086f41d462aee`. The workflow passed formatting, Rego validation, generation, compilation, all 21 scale correctness decisions, and the Rust scale benchmark. Artifact: `policy-engine-benchmark-results` (run artifact ID `15582441328`).
+### Historical run #180 (superseded construction measurements)
 
-### Method
+Run [46834138467](https://github.com/albetsurya/agent-guardrail/actions/runs/46834138467), commit `9fce94a759b73a98180d2e5b3f0086f41d462aee`, produced the first scale result. Its warm evaluation results are retained in the historical report, but its coarse OPA module-load timer combined file I/O, Wasmtime engine creation, module compilation, runtime initialization, and policy-data initialization. Those construction figures are not directly comparable to Cedar parsing and are superseded by Run #188 below.
+
+### Current scale benchmark — Run #188
+
+**Status:** Completed successfully on 2026-12-02, commit `07d27c2b4f900aaf08be63bfa7cc6c348e094d76`. GitHub Actions run [46843254325](https://github.com/albetsurya/agent-guardrail/actions/runs/46843254325); artifact `policy-engine-benchmark-results`, ID `15586771017`. Formatting, Rego validation, workload generation, per-size Wasm compilation, the 15-case fixture corpus, all 21 scale correctness decisions, scale benchmark, and artifact upload succeeded.
+
+#### Method
 
 - Linux x86_64 GitHub-hosted runner; available parallelism reported as 4.
 - Rust `1.100.1`; OPA CLI `1.23.0`.
 - 1,000 warm-up evaluations per case; 10,000 evaluations per measured sample; five repetitions.
 - Seven cases per workload; engine order alternated between repetitions.
-- Reported ns/op is the mean batch duration divided by 10,000 operations. Throughput is derived from the same batch means. It is not an independently saturated load test.
+- Reported ns/op is the mean batch duration divided by 10,000 operations. Throughput summary is the arithmetic mean of per-case throughput values. It is not an independently saturated load test.
+- Artifact SHA-256: `9ebfc5178ba8a6b9ba1c8cdbe106f7216dd8bbf21061b9a414fb7aa37c8a5163`.
 
-### Warm evaluation summary
+#### Warm evaluation summary
 
-Averages below are arithmetic means across the seven request cases. Values are mean nanoseconds per operation; throughput is the arithmetic mean of per-case throughput values.
+Averages below are arithmetic means across the seven request cases. Values are mean nanoseconds per operation; throughput is arithmetic mean of the seven per-case throughput values.
 
 | Policies | Cedar policy-only | OPA-Wasm policy-only | OPA advantage | Cedar end-to-end | OPA-Wasm end-to-end |
 |---:|---:|---:|---:|---:|---:|
-| 10 | 15.57 µs/op (64,266 ops/s) | 4.05 µs/op (247,240 ops/s) | 3.85× | 15.81 µs/op (63,288 ops/s) | 4.26 µs/op (234,875 ops/s) |
-| 100 | 79.96 µs/op (12,507 ops/s) | 11.45 µs/op (87,322 ops/s) | 6.98× | 80.50 µs/op (12,423 ops/s) | 11.83 µs/op (84,729 ops/s) |
-| 1,000 | 731.43 µs/op (1,367 ops/s) | 89.30 µs/op (11,199 ops/s) | 8.19× | 732.69 µs/op (1,365 ops/s) | 89.66 µs/op (11,154 ops/s) |
+| 10 | 17.16 µs/op (58,330 ops/s) | 4.88 µs/op (205,108 ops/s) | 3.52× | 17.76 µs/op (56,360 ops/s) | 5.24 µs/op (191,021 ops/s) |
+| 100 | 73.79 µs/op (13,554 ops/s) | 13.71 µs/op (72,955 ops/s) | 5.38× | 74.80 µs/op (13,370 ops/s) | 14.05 µs/op (71,232 ops/s) |
+| 1,000 | 631.74 µs/op (1,583 ops/s) | 107.29 µs/op (9,323 ops/s) | 5.89× | 632.15 µs/op (1,582 ops/s) | 108.51 µs/op (9,218 ops/s) |
 
-OPA-Wasm was faster in all seven cases at all three policy counts. The advantage increased with policy count in this generated fixture. This is a result for this specific synthetic policy shape and runner, not a production engine ranking.
+OPA-Wasm was faster in all seven cases at all three policy counts. The per-case policy-only speedup ranged from 3.46× to 3.57× at 10 rules, 5.29× to 5.47× at 100 rules, and 5.75× to 6.00× at 1,000 rules. The advantage increased with policy count in this generated fixture. This is a result for this specific synthetic policy shape and runner, not a production engine ranking.
 
-### Construction and artifact measurements
+#### Construction and artifact measurements
 
-| Policies | Cedar source | Cedar parse | OPA Wasm module | OPA module load | OPA CLI compile |
-|---:|---:|---:|---:|---:|---:|
-| 10 | 1,879 B | 0.233 ms | 137,131 B | 46.48 ms | 21.43 ms |
-| 100 | 18,799 B | 1.714 ms | 153,962 B | 51.88 ms | 29.01 ms |
-| 1,000 | 187,999 B | 17.770 ms | 322,265 B | 197.83 ms | 113.92 ms |
+The revised harness separates Wasmtime engine creation, Wasm module compilation, runtime initialization, policy-data initialization, and Wasm file reading. OPA CLI Rego-to-Wasm compilation remains a separate build-time measurement.
 
-OPA CLI compile duration is measured separately and is not included in warm evaluation. Cedar parse and OPA module load are construction measurements, not cold process startup.
+| Policies | Cedar source | Cedar parse | Wasm module | Wasm read | Wasmtime engine create | Wasm module compile | OPA runtime init | OPA policy data init | OPA CLI Rego compile |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 1,879 B | 0.385 ms | 137,131 B | 0.027 ms | 0.018 ms | 59.732 ms | 0.172 ms | 0.005 ms | 27.704 ms |
+| 100 | 18,799 B | 1.757 ms | 153,962 B | 0.021 ms | 0.018 ms | 52.674 ms | 0.195 ms | 0.006 ms | 43.811 ms |
+| 1,000 | 187,999 B | 21.278 ms | 322,265 B | 0.037 ms | 0.019 ms | 211.578 ms | 0.168 ms | 0.005 ms | 166.569 ms |
 
-### Interpretation and limitations
+Do not sum these into a single cold-start claim: this harness measures selected construction stages in one process and does not measure cold process startup. In particular, Wasmtime module compilation is a substantial one-time cost in this run, while runtime and policy-data initialization are comparatively small. The OPA CLI compilation column is a separate authoring/build pipeline cost and is not part of runtime module loading or warm evaluation.
 
-- The measured policy-only advantage for OPA-Wasm is approximately 3.85×, 6.98×, and 8.19× at 10, 100, and 1,000 rules respectively. End-to-end results show a similar pattern because the shared JSON Schema validation cost is small relative to engine evaluation at these sizes.
+#### Interpretation and limitations
+
+- The revised warm results still show a substantial OPA-Wasm advantage, but the measured ratios are lower than Run #180: 3.52×, 5.38×, and 5.89× policy-only. Use Run #188 as the current result because it corresponds to the corrected instrumentation and current commit.
+- The construction breakdown shows that Wasmtime module compilation dominates the measured OPA initialization stages in this harness. Cedar parsing is materially cheaper in these fixtures, especially at 1,000 rules. This is an important startup trade-off against OPA-Wasm's warm evaluation throughput.
 - These figures are not per-request latency percentiles. The JSON contains five batch-duration samples per case; p50/p95/p99 are percentiles over those five batch durations and are too coarse to support tail-latency claims.
 - The runner metadata does not include CPU model, RAM, kernel, or thermal/power state. This is one hosted CI run, not a controlled repeatable benchmark environment.
 - No cold process startup, RSS/peak memory, concurrent load, policy update cost, realistic entity/context graph, or production-shaped policy complexity was measured.
 - Cedar's policy-only path includes Cedar-native Context/Request schema checks, while OPA executes Rego defensive guards; their internal validation paths are not identical.
-- This result supports continuing OPA-Wasm evaluation for warm throughput at larger rule counts. It does **not** decide the engine architecture by itself; policy authoring, diagnostics, operational footprint, runtime isolation, distribution/signing, and security boundary fit still require evaluation.
+- This result supports continuing OPA-Wasm evaluation for warm throughput at larger rule counts. It does **not** decide the engine architecture by itself; policy authoring, diagnostics, operational footprint, runtime isolation, distribution/signing, startup behavior, and security boundary fit still require evaluation.
 
 ## 8. Known limitations
 
