@@ -60,7 +60,7 @@ export class AlignmentService {
     return response;
   }
 
-  private evaluateProposal(scope: Awaited<ReturnType<StorageEngine['readJson']>>, proposal: ScopeProposal): void {
+  private evaluateProposal(scope: unknown, proposal: ScopeProposal): void {
     const currentScope = ScopeSchema.parse(scope);
     this.evaluatePolicy({
       contract_version: POLICY_CONTRACT_VERSION,
