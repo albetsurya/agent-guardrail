@@ -122,16 +122,24 @@ export async function runInteractiveKickoff(
     let finalScope = scope;
 
     if (outcome && targetUser && problem) {
-      const approveBriefAns = (await prompter.ask('\nApprove this project brief now? [y/N]: ')).trim().toLowerCase();
-      if (approveBriefAns === 'y' || approveBriefAns === 'yes') {
-        finalBrief = await store.approveBrief(true);
+      if (input.isTTY) {
+        const approveBriefAns = (await prompter.ask('\nApprove this project brief now? [y/N]: ')).trim().toLowerCase();
+        if (approveBriefAns === 'y' || approveBriefAns === 'yes') {
+          finalBrief = await store.approveBrief(true);
+        }
+      } else {
+        output.write('Brief approval skipped: explicit approval requires an interactive terminal (TTY).\\n');
       }
     }
 
     if (scope.in_scope.length > 0) {
-      const approveScopeAns = (await prompter.ask('Approve this MVP scope boundary now? [y/N]: ')).trim().toLowerCase();
-      if (approveScopeAns === 'y' || approveScopeAns === 'yes') {
-        finalScope = await store.approveScope(true);
+      if (input.isTTY) {
+        const approveScopeAns = (await prompter.ask('Approve this MVP scope boundary now? [y/N]: ')).trim().toLowerCase();
+        if (approveScopeAns === 'y' || approveScopeAns === 'yes') {
+          finalScope = await store.approveScope(true);
+        }
+      } else {
+        output.write('Scope approval skipped: explicit approval requires an interactive terminal (TTY).\\n');
       }
     }
 
