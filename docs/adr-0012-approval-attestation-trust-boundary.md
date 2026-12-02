@@ -116,6 +116,7 @@ The first Core API hardening slice is implemented on branch `feat/core-owned-app
 - The confirmation function reads process-owned `stdin`/`stdout`, requires both streams to be TTYs, and fails closed otherwise.
 - The CLI delegates confirmation to Core rather than passing `true` or issuing a duplicate prompt.
 - Destructive project reinitialization (`initialize(..., overwrite: true)`) also requires Core-owned terminal confirmation while holding the write lock, preventing MCP/SDK callers from erasing an approved brief or scope as an indirect approval bypass.
+- Approved briefs cannot be edited in place through `saveBrief`; the Core service rejects the write instead of silently downgrading the approved record to draft. Approved scopes already reject in-place replacement.
 - Core domain tests mock the internal prompt boundary for state-transition and stale-revision cases. Separate integration regressions verify that non-TTY callers cannot approve a brief, scope, or scope proposal, and cannot erase persisted approved scope through destructive overwrite.
 
 This closes the specific caller-controlled boolean path. It does not provide cryptographic proof of human identity, defend against malicious code executing in the same process, or solve multi-user remote approval. Those remain explicit limitations and future work. The branch is awaiting CI and review; no PR has been merged.
