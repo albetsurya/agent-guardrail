@@ -70,4 +70,4 @@ const coreResponse = coreEngine.evaluate({
 assert.equal(coreResponse.outcome, 'ALLOW');
 assert.equal(coreResponse.scope_version, 4);
 
-process.stdout.write('NAPI and Core native policy integration smoke test passed.\\n');
+process.stdout.write('NAPI and Core native policy integration smoke test passed.\n');
