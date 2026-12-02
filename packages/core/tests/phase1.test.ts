@@ -192,16 +192,21 @@ describe('Phase 1 Domain Core & Hardening', () => {
   });
 
   it('validates scope proposal deltas against the Rust policy contract limits', async () => {
-    await expect(
-      store.proposeScopeChange('Blank item', 'Invalid delta', '', ['   ']),
-    ).rejects.toThrow('Proposed scope items must not be blank.');
+    await expect(store.proposeScopeChange('Blank item', 'Invalid delta', '', ['   '])).rejects.toThrow(
+      'Proposed scope items must not be blank.',
+    );
+
+    await expect(store.proposeScopeChange('Oversized item', 'Invalid delta', '', ['x'.repeat(4_097)])).rejects.toThrow(
+      'Proposed scope items must be at most 4096 UTF-8 bytes.',
+    );
 
     await expect(
-      store.proposeScopeChange('Oversized item', 'Invalid delta', '', ['x'.repeat(4_097)]),
-    ).rejects.toThrow('Proposed scope items must be at most 4096 UTF-8 bytes.');
-
-    await expect(
-      store.proposeScopeChange('Too many items', 'Invalid delta', '', Array.from({ length: 129 }, (_, i) => `Item ${i}`)),
+      store.proposeScopeChange(
+        'Too many items',
+        'Invalid delta',
+        '',
+        Array.from({ length: 129 }, (_, i) => `Item ${i}`),
+      ),
     ).rejects.toThrow('A scope proposal can contain at most 128 items.');
 
     await expect(
@@ -218,10 +223,12 @@ describe('Phase 1 Domain Core & Hardening', () => {
       ['Reporting dashboard'],
     );
 
-    await expect(store.decideScopeChange(proposal.id, 'approved', 'Accepted', proposal.revision)).rejects.toMatchObject({
-      code: 'INVALID_STATE',
-      message: 'Scope changes can only be applied after the baseline scope has been approved.',
-    });
+    await expect(store.decideScopeChange(proposal.id, 'approved', 'Accepted', proposal.revision)).rejects.toMatchObject(
+      {
+        code: 'INVALID_STATE',
+        message: 'Scope changes can only be applied after the baseline scope has been approved.',
+      },
+    );
     expect(await store.getScopeWithProposals()).toMatchObject({
       status: 'draft',
       in_scope: ['Authentication'],
