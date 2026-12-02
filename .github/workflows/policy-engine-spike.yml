@@ -87,7 +87,7 @@ jobs:
         env:
           RUSTC_VERSION: ${{ steps.rust-version.outputs.version }}
           OPA_VERSION: ${{ steps.opa-version.outputs.version }}
-          CARGO_LOCK_SHA256: ${{ steps.lock-hash.outputs.sha256 }}
+          CARGO_LOCK_SHA256: ${{ steps.rust-version.outputs.sha256 }}
         run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations }}" --repetitions "${{ inputs.repetitions }}"
 
       - name: Upload benchmark results
