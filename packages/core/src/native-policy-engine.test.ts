@@ -30,9 +30,7 @@ describe('createNativePolicyEngine', () => {
       createNativePolicyEngine(() => {
         throw new Error('binary missing');
       }),
-    ).toThrowError(
-      expect.objectContaining({ code: 'NATIVE_ENGINE_UNAVAILABLE' }),
-    );
+    ).toThrowError(expect.objectContaining({ code: 'NATIVE_ENGINE_UNAVAILABLE' }));
   });
 
   it('serializes the request and parses the native policy response', () => {
@@ -52,9 +50,7 @@ describe('createNativePolicyEngine', () => {
       nativeEngineInfo: () => '{}',
     }));
 
-    expect(() => engine.evaluate(request)).toThrowError(
-      expect.objectContaining({ code: 'NATIVE_ENGINE_ERROR' }),
-    );
+    expect(() => engine.evaluate(request)).toThrowError(expect.objectContaining({ code: 'NATIVE_ENGINE_ERROR' }));
   });
 
   it('rejects native responses that do not match the versioned contract', () => {
@@ -63,8 +59,6 @@ describe('createNativePolicyEngine', () => {
       nativeEngineInfo: () => '{}',
     }));
 
-    expect(() => engine.evaluate(request)).toThrowError(
-      expect.objectContaining({ code: 'NATIVE_ENGINE_ERROR' }),
-    );
+    expect(() => engine.evaluate(request)).toThrowError(expect.objectContaining({ code: 'NATIVE_ENGINE_ERROR' }));
   });
 });
