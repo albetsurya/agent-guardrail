@@ -41,8 +41,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "zod": "^4.0.0",
-    "@agent-guardrail/native": "workspace:*"
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
