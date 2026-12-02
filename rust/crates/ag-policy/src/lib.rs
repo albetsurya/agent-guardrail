@@ -364,7 +364,8 @@ mod tests {
             "source".to_owned(),
             serde_json::Value::String("mcp_caller".to_owned()),
         );
-        let malformed: Result<ApprovalAttestation, _> = serde_json::from_value(object);
+        let malformed: Result<ApprovalAttestation, _> =
+            serde_json::from_value(serde_json::Value::Object(object));
         assert!(malformed.is_err());
     }
 
