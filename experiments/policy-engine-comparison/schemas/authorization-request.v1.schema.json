@@ -4,20 +4,12 @@
   "title": "AgentGuardrail Authorization Request v1",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "principal",
-    "action",
-    "resource",
-    "tenant"
-  ],
+  "required": ["principal", "action", "resource", "tenant"],
   "properties": {
     "principal": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type",
-        "id"
-      ],
+      "required": ["type", "id"],
       "properties": {
         "type": {
           "const": "agent"
@@ -31,9 +23,7 @@
     "action": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "properties": {
         "id": {
           "type": "string",
@@ -44,9 +34,7 @@
     "resource": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "properties": {
         "id": {
           "type": "string",
@@ -61,17 +49,12 @@
     "delegation": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "subject"
-      ],
+      "required": ["subject"],
       "properties": {
         "subject": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id"
-          ],
+          "required": ["type", "id"],
           "properties": {
             "type": {
               "const": "human"
