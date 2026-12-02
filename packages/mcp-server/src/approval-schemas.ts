@@ -22,8 +22,7 @@ export const projectToolInputSchema = z
     deferred: z.array(z.string()).optional(),
     expected_revision: z.number().int().positive().optional(),
     expected_version: z.number().int().positive().optional(),
-  })
-  .strict();
+  });
 
 export const scopeGuardToolInputSchema = z
   .object({
