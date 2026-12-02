@@ -3,7 +3,7 @@
 **Status:** Experimental, isolated from the production Rust workspace.  
 **Purpose:** Compare Cedar embedded in Rust with OPA/Rego compiled to Wasm and evaluated in Rust using a shared authorization-request corpus.
 
-This is a technology spike, not production authorization code. It does not implement identity authentication, delegation token validation, human approval, canonical request hashing, policy distribution, or Gateway enforcement.
+This is a technology spike, not production authorization code. It does not implement identity authentication, cryptographic delegation-grant validation, human approval, canonical request hashing, policy distribution, or Gateway enforcement.
 
 ## Requirements
 
@@ -17,10 +17,15 @@ From this directory:
 
 ```sh
 mkdir -p build
-opa build -t wasm -e agentguardrail/authz/decision -o build/agentguardrail.tar.gz policies/agentguardrail.rego
+opa build -t wasm \
+  -e agentguardrail/authz/decision \
+  -e agentguardrail/authz/undefined_probe \
+  -o build/agentguardrail.tar.gz policies/agentguardrail.rego
 tar -xzf build/agentguardrail.tar.gz -C build
 cargo run --release -- build/policy.wasm
 ```
+
+The second entrypoint is required for the undefined-result adversarial probe. The CI workflow uses the same two-entrypoint build.
 
 ## Request validation model
 
@@ -28,7 +33,13 @@ Both engine adapters first validate the same request against `schemas/authorizat
 
 The Cedar path additionally parses `schemas/cedar-schema.json` and supplies that schema to `Context::from_json_value` and `Request::new`. This exercises Cedar's native action/context/request schema checks. The OPA policy contains defensive type and required-field guards as a second line of defense. OPA's `opa check --strict` remains static Rego validation, not request-time schema validation.
 
-The corpus covers seven valid policy cases (including one-hop delegation where the agent and delegated human must both be authorized) and five malformed-request cases (missing action id, wrong principal type, unexpected top-level field, missing tenant, and invalid delegation subject type). Additional adversarial probes verify that Cedar rejects a wrong-typed context attribute and an entity attribute absent from its schema, and that an undefined OPA entrypoint is surfaced as an error/non-decision rather than converted into DENY. Delegation cases compare an authorized agent acting for an authorized human subject (ALLOW) with the same agent acting for a subject without matching authority (DENY). The process exits non-zero if either engine disagrees with the expected result or with the other engine, or if either malformed-data probe is unexpectedly accepted.
+The shared corpus covers seven policy outcomes and seven malformed-request cases, including missing/invalid delegation data and nested delegation. Additional adversarial probes verify that Cedar rejects a wrong-typed context attribute and an entity attribute absent from its schema, and that an undefined OPA entrypoint is surfaced as an error/non-decision rather than converted into `DENY`. The process exits non-zero if either engine disagrees with the expected result or with the other engine, or if either malformed-data probe is unexpectedly accepted.
+
+## Delegation fixture: deliberately limited
+
+The delegation cases are **shape and policy-fixture parity tests only**. The fixture permits the literal subject ID `alice` and denies `bob` for the sample agent/action/resource. It does not look up an independent human permission set, authenticate the subject, verify a signed grant, establish an issuer/audience/tenant binding, or prove the grant has not expired or been revoked. Therefore it does **not** demonstrate a production-grade intersection-of-authority implementation, even though the sample agent is separately constrained by the same permit rule.
+
+The request schema rejects a missing subject, a non-human subject type, extra delegation fields, and nested delegation. Production one-hop delegation semantics still require a trusted grant issuer and verifier, with explicit scope, expiry, audience, revocation/version, and replay rules as defined in the proposed authorization model.
 
 ## What this spike can and cannot establish
 
@@ -36,11 +47,11 @@ It can compare:
 - basic policy expressiveness for principal/action/resource;
 - default-deny and explicit-deny-overrides-permit behavior;
 - shared request-contract validation and Cedar-native schema checks;
-- defensive handling of malformed input;
+- defensive handling of malformed input and the narrow delegation fixture;
 - Rust embedding and developer ergonomics.
 
 It cannot yet establish:
-- cryptographic validation of delegation grants, delegation revocation, or attribute-rich context;
+- cryptographic validation of delegation grants, delegation revocation, or a real agent/subject authority intersection;
 - production performance or memory overhead;
 - policy update, signing, rollback, or revocation behavior;
 - approval transaction security or exactly-once execution.
@@ -49,8 +60,8 @@ The runner loads the Wasmtime engine, module, store, and OPA policy once, then r
 
 ## Security and interpretation notes
 
-- A Cedar or OPA ALLOW is only a policy decision. It does not prove approval, execution, or an external side effect.
-- Delegation in this fixture is a one-hop authorization-context shape only. The supplied subject ID is not authenticated and does not prove that a grant exists; production must verify an authenticated, scoped, expiring delegation grant at the Gateway boundary.
+- A Cedar or OPA `ALLOW` is only a policy decision. It does not prove approval, execution, or an external side effect.
+- The supplied delegation subject ID is untrusted fixture input, not authenticated identity or proof that a grant exists.
 - The shared JSON Schema is the request-envelope contract; Cedar's schema additionally validates Cedar action applicability and context types. These are complementary layers, not identical schema languages.
 - The fixture deliberately excludes human approval. Approval remains a separate transaction and trusted authority.
 - Do not add this experiment crate to the production Cargo workspace or NAPI binding until the architecture decision is accepted.
