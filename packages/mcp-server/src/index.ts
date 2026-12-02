@@ -508,8 +508,12 @@ export function createServer(): McpServer {
     },
     async ({ summary, next_action, completed, blockers, files_changed, checks, idempotency_key }) =>
       run(() =>
-        store().withIdempotency('create_session_handoff', idempotency_key, { summary, next_action, completed, blockers, files_changed, checks }, () =>
-          store().createHandoff({
+        store().withIdempotency(
+          'create_session_handoff',
+          idempotency_key,
+          { summary, next_action, completed, blockers, files_changed, checks },
+          () =>
+            store().createHandoff({
             summary,
             nextAction: next_action,
             ...(completed === undefined ? {} : { completed }),
