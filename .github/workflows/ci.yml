@@ -51,6 +51,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build native module for Core tests
+        run: pnpm native:build
+
       - name: Lint formatting and static checks
         run: pnpm lint
 
