@@ -174,6 +174,12 @@ node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJ
     │  • Corrupt JSON quarantine snapshots (.backups/)                   │
     └────────────────────────────────┬───────────────────────────────────┘
                                      ▼
+    ┌────────────────────────────────────────────────────────────────────┐
+    │ Rust policy evaluator (NAPI-RS) — scope governance path only        │
+    │ • Scope proposal checks and approved scope-change application       │
+    │ • Core retains TTY approval, locking, audit, and persistence         │
+    └────────────────────────────────┬───────────────────────────────────┘
+                                     ▼
                           .agentguardrail/ (Local JSON/MD)
 ```
 
@@ -181,6 +187,7 @@ node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJ
 - **Token-Efficient MCP Contract**: Only 6 cohesive tools (~77% fewer tool definitions than naive 1:1 mappings) preserve LLM context window space alongside other MCP servers.
 - **Zero Cloud & Zero Telemetry**: 100% local-first execution; `src/` contains zero network clients or arbitrary shell execution (`child_process` banned in core/server source via AST security tests).
 - **Clean Packaging**: Publishable workspace tarballs exclude test suites, `.tsbuildinfo`, `.env`, and runtime state.
+- **Rust integration boundary**: The Rust evaluator is invoked by Core for scope governance only. The private native workspace package is not yet distributed as a public platform-specific dependency; installing the published Core package alone does not provision the Rust binary. See [Rust Engine Technical Architecture](docs/rust-engine-architecture.md) before treating npm installation as Rust-enabled.
 
 ---
 
