@@ -126,7 +126,10 @@ export const ScopeProposalSchema = z
         z
           .string()
           .refine((value) => value.trim().length > 0, 'Proposed scope items must not be blank.')
-          .refine((value) => Buffer.byteLength(value, 'utf8') <= 4_096, 'Proposed scope items must be at most 4096 UTF-8 bytes.'),
+          .refine(
+            (value) => Buffer.byteLength(value, 'utf8') <= 4_096,
+            'Proposed scope items must be at most 4096 UTF-8 bytes.',
+          ),
       )
       .max(128, 'A scope proposal can contain at most 128 items.')
       .default([]),
