@@ -305,7 +305,7 @@ async fn run_benchmark(
         let mut schema_validation_samples = Vec::new();
 
         if validate_input(validator, &case.input) {
-            for _ in 0..repetitions {
+            for repetition in 0..repetitions {
                 let start = std::time::Instant::now();
                 for _ in 0..iterations {
                     let _ = validator.is_valid(&case.input);
