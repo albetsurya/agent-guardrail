@@ -32,4 +32,4 @@ Do not state that a platform integration is fully runtime-verified until it has 
 
 ## Rust native addon compatibility
 
-The Rust/NAPI addon is currently validated in the repository CI on Ubuntu and Windows. The separate macOS workflow is configured but has no successful run verified for the current release candidate. These build checks are distinct from live compatibility testing inside each AI host. Public npm distribution of the native addon is not yet available; see [Rust Engine Technical Architecture](rust-engine-architecture.md).
+The Rust/NAPI addon is currently validated in the repository CI on Ubuntu and Windows. The separate macOS workflow is configured but has no successful run verified for the current release candidate. These build checks are distinct from live compatibility testing inside each AI host. The Core tarball can include the native binary built for the packaging host, but this artifact is not portable across OS/architectures. A supported cross-platform public install selector remains pending; see [Rust Engine Technical Architecture](rust-engine-architecture.md).
