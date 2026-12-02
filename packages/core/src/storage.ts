@@ -489,7 +489,12 @@ export class StorageEngine {
       const compositeKey = `${scope}:${normalizedKey}`;
       if (Object.hasOwn(entries, compositeKey)) {
         const existing = entries[compositeKey] as Partial<IdempotencyRecord<T>> | null;
-        if (!existing || typeof existing !== 'object' || typeof existing.request_hash !== 'string' || !('result' in existing)) {
+        if (
+          !existing ||
+          typeof existing !== 'object' ||
+          typeof existing.request_hash !== 'string' ||
+          !('result' in existing)
+        ) {
           throw new ValidationError(
             'This idempotency key was created by an older version and is not bound to request parameters. Retry with a new idempotency_key.',
           );
