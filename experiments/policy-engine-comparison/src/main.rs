@@ -312,6 +312,7 @@ async fn run_benchmark(
     opa: &mut OpaEvaluator,
     iterations: usize,
     repetitions: usize,
+    wasm_path: &str,
 ) -> Result<()> {
     anyhow::ensure!(
         iterations >= 1_000,
@@ -468,7 +469,15 @@ async fn run_benchmark(
             "arch": std::env::consts::ARCH,
             "available_parallelism": std::thread::available_parallelism()
                 .map(|count| count.get())
-                .unwrap_or(1)
+                .unwrap_or(1),
+            "rustc_version": env::var("RUSTC_VERSION").unwrap_or_else(|_| "not-provided".to_owned()),
+            "opa_version": env::var("OPA_VERSION").unwrap_or_else(|_| "not-provided".to_owned()),
+            "cargo_lock_sha256": env::var("CARGO_LOCK_SHA256").unwrap_or_else(|_| "not-provided".to_owned()),
+            "wasm_module_bytes": fs::metadata(wasm_path).map(|metadata| metadata.len()).ok(),
+            "executable_bytes": env::current_exe()
+                .ok()
+                .and_then(|path| fs::metadata(path).ok())
+                .map(|metadata| metadata.len())
         },
         "results": results
     });
@@ -556,6 +565,7 @@ async fn main() -> Result<()> {
             &mut opa,
             iterations,
             repetitions,
+            &wasm_path,
         )
         .await?;
     }
