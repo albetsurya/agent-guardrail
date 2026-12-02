@@ -118,7 +118,7 @@ The current `--benchmark` runner is intentionally narrower than this protocol:
 - It reuses initialized Cedar and OPA-Wasm instances and warms each valid case.
 - Defaults to 100,000 evaluations per sample and 10 repetitions.
 - Alternates engine order between repetitions.
-- Measures end-to-end adapter calls, including the shared JSON Schema validation.
+- Measures shared JSON Schema validation alone, policy-only evaluation for each engine, and end-to-end adapter calls.
 - Stores raw batch durations and summary statistics in `build/benchmark-results.json`.
 
 A sample is the elapsed duration of a batch of N calls. The reported p50/p95/p99 are
