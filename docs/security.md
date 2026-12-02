@@ -31,9 +31,10 @@ AgentGuardrail explicitly separates verification claims from locally observed ex
 - Filesystem checks use path-based Node.js APIs and cannot eliminate every TOCTOU race against another process running with the same OS account and concurrently replacing project directories or lockfiles. The lock coordinates cooperating AgentGuardrail processes; it is not a defense against a hostile same-user process. Keep the project directory under a trusted account and do not treat AgentGuardrail as an OS security boundary.
 
 ## Approval boundaries
-- Brief and scope approval tools require an explicit `user_confirmed` attestation.
-- The MCP server cannot independently prove that the boolean was backed by a real user response. Portable Skills instruct the agent to ask and wait for explicit confirmation before sending it; this is a workflow safeguard, not cryptographic authorization.
-- A scope-change proposal remains pending until the confirmation operation is recorded.
+- The MCP server is not a trusted human-interaction surface. It must not accept caller-supplied booleans, strings, or other claims as proof that a person approved a change.
+- MCP cannot approve a project brief, initial scope, or any scope-change decision. The approval actions fail closed with `APPROVAL_REQUIRED` and do not mutate project state.
+- Use the interactive AgentGuardrail CLI to obtain human approval. The CLI confirmation is an interactive workflow safeguard; it is not cryptographic proof of identity or protection against a compromised local process.
+- Core approval methods remain internal application APIs. Any future non-CLI approval integration must introduce a trusted, host-mediated approval channel and must not reuse an untrusted caller-supplied attestation.
 - Destructive commands, migrations, deployments, publishing, pushes and remote writes require explicit user approval through the host's permission model.
 - Do not imply that MCP can prevent all file edits or shell actions. Platform-native hooks and permissions vary. Strong enforcement requires host-native approval controls where available.
 
