@@ -102,12 +102,26 @@ describe('AgentGuardrail CLI', () => {
     await execCli(root, ['brief', 'set', '--outcome', 'Ship MVP', '--target-user', 'Creators', '--problem', 'Drift']);
     expect((await execCli(root, ['brief', 'approve'])).code).toBe(3);
     expect((await execCli(root, ['brief', 'approve', '--confirm'])).code).toBe(2);
-    expect((await execCli(root, ['brief', 'approve'], 'yes\n', { isTTY: true })).code).toBe(0);
+    // Injected test streams are not the Core process-owned terminal and cannot authorize approval.
+    expect((await execCli(root, ['brief', 'approve'], 'yes\n', { isTTY: true })).code).toBe(3);
     expect((await execCli(root, ['brief', 'validate'])).code).toBe(0);
+
+    // Seed an already-approved fixture for downstream CLI workflow coverage.
+    // Approval itself is covered by Core's terminal-boundary integration tests.
+    const briefPath = path.join(root, '.agentguardrail', 'brief.json');
+    const briefFixture = JSON.parse(await readFile(briefPath, 'utf8')) as { status: string; revision: number };
+    briefFixture.status = 'approved';
+    briefFixture.revision += 1;
+    await writeFile(briefPath, JSON.stringify(briefFixture, null, 2), 'utf8');
 
     await execCli(root, ['scope', 'set', '--in-scope', 'Auth', 'Booking', '--non-goal', 'Payments']);
     expect((await execCli(root, ['scope', 'approve'])).code).toBe(3);
-    expect((await execCli(root, ['scope', 'approve'], 'yes\n', { isTTY: true })).code).toBe(0);
+    expect((await execCli(root, ['scope', 'approve'], 'yes\n', { isTTY: true })).code).toBe(3);
+    const scopePath = path.join(root, '.agentguardrail', 'scope.json');
+    const scopeFixture = JSON.parse(await readFile(scopePath, 'utf8')) as { status: string; version: number };
+    scopeFixture.status = 'approved';
+    scopeFixture.version += 1;
+    await writeFile(scopePath, JSON.stringify(scopeFixture, null, 2), 'utf8');
 
     // Milestones & tasks
     const mRes = await execCli(root, ['milestone', 'add', '--title', 'MVP', '--outcome', 'Core works', '--json']);
