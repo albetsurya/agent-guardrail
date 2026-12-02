@@ -5,39 +5,27 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = path.join(root, 'rust', 'bindings', 'node', 'Cargo.toml');
-const outputDir = path.join(root, 'packages', 'native');
-const coreNativeDir = path.join(root, 'packages', 'core', 'dist', 'native');
-const platformLibrary = {
-  linux: path.join(root, 'rust', 'target', 'release', 'libagent_guardrail_native.so'),
-  darwin: path.join(root, 'rust', 'target', 'release', 'libagent_guardrail_native.dylib'),
-  win32: path.join(root, 'rust', 'target', 'release', 'agent_guardrail_native.dll'),
-}[process.platform];
+const target = (() => {
+  if (process.platform === 'linux' && process.arch === 'x64') {
+    const glibc = Boolean(process.report?.getReport?.().header?.glibcVersionRuntime);
+    return glibc ? { name: 'native-linux-x64-gnu', library: 'libagent_guardrail_native.so' } : null;
+  }
+  if (process.platform === 'darwin' && process.arch === 'x64') return { name: 'native-darwin-x64', library: 'libagent_guardrail_native.dylib' };
+  if (process.platform === 'darwin' && process.arch === 'arm64') return { name: 'native-darwin-arm64', library: 'libagent_guardrail_native.dylib' };
+  if (process.platform === 'win32' && process.arch === 'x64') return { name: 'native-win32-x64-msvc', library: 'agent_guardrail_native.dll' };
+  return null;
+})();
 
-if (!platformLibrary) {
-  throw new Error(`Unsupported native build platform: ${process.platform}`);
+if (!target) {
+  throw new Error(`Unsupported native build target: ${process.platform}/${process.arch}. Supported: linux-x64-gnu, darwin-x64, darwin-arm64, win32-x64-msvc.`);
 }
 
-const result = spawnSync('cargo', ['build', '--manifest-path', manifest, '--release'], {
-  cwd: root,
-  stdio: 'inherit',
-});
-
+const result = spawnSync('cargo', ['build', '--manifest-path', manifest, '--release'], { cwd: root, stdio: 'inherit' });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 
-await mkdir(outputDir, { recursive: true });
-await copyFile(platformLibrary, path.join(outputDir, 'agent_guardrail_native.node'));
-
-// Keep the compiled addon alongside Core's distributable output when Core has
-// already been built. Source-tree development continues to load packages/native.
-try {
-  await mkdir(coreNativeDir, { recursive: true });
-  await copyFile(path.join(outputDir, 'index.js'), path.join(coreNativeDir, 'index.js'));
-  await copyFile(
-    path.join(outputDir, 'agent_guardrail_native.node'),
-    path.join(coreNativeDir, 'agent_guardrail_native.node'),
-  );
-} catch (error) {
-  if (error?.code !== 'ENOENT') throw error;
-}
-process.stdout.write('Built packages/native/agent_guardrail_native.node\n');
+const source = path.join(root, 'rust', 'target', 'release', target.library);
+const packageDir = path.join(root, 'packages', target.name);
+await mkdir(packageDir, { recursive: true });
+await copyFile(source, path.join(packageDir, 'agent_guardrail_native.node'));
+process.stdout.write(`Built @agent-guardrail/${target.name} for ${process.platform}/${process.arch}.\\n`);
