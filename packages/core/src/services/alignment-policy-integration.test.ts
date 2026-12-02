@@ -23,9 +23,7 @@ import { requireCoreTerminalApproval } from '../approval.js';
 import { GuardrailError, ProjectStore } from '../index.js';
 import type { NativePolicyRequest, NativePolicyResponse, PolicyEnginePort } from '../native-policy-engine.js';
 
-function engineWith(
-  decide: (request: NativePolicyRequest) => NativePolicyResponse,
-): PolicyEnginePort {
+function engineWith(decide: (request: NativePolicyRequest) => NativePolicyResponse): PolicyEnginePort {
   return { evaluate: vi.fn(decide) };
 }
 
@@ -128,7 +126,9 @@ describe('AlignmentService Rust policy integration', () => {
     policyEngineFactory.mockReturnValue(policy);
     const proposal = await store.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
 
-    await expect(store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
+    await expect(
+      store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision),
+    ).rejects.toMatchObject({
       code: 'INVALID_STATE',
     });
     expect(await store.listProposals('pending_approval')).toHaveLength(1);
@@ -146,7 +146,9 @@ describe('AlignmentService Rust policy integration', () => {
     policyEngineFactory.mockReturnValue(policy);
     const proposal = await store.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
 
-    await expect(store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
+    await expect(
+      store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision),
+    ).rejects.toMatchObject({
       code: 'NATIVE_ENGINE_ERROR',
     });
     expect(await store.listProposals('pending_approval')).toHaveLength(1);
@@ -159,9 +161,13 @@ describe('AlignmentService Rust policy integration', () => {
     const policy = engineWith(allowed);
     policyEngineFactory.mockReturnValue(policy);
     const proposal = await store.proposeScopeChange('Add reporting', 'Reason', '', ['Reporting']);
-    vi.mocked(requireCoreTerminalApproval).mockRejectedValueOnce(new GuardrailError('Approval denied', 'APPROVAL_REQUIRED'));
+    vi.mocked(requireCoreTerminalApproval).mockRejectedValueOnce(
+      new GuardrailError('Approval denied', 'APPROVAL_REQUIRED'),
+    );
 
-    await expect(store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision)).rejects.toMatchObject({
+    await expect(
+      store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision),
+    ).rejects.toMatchObject({
       code: 'APPROVAL_REQUIRED',
     });
     expect(policy.evaluate).toHaveBeenCalledTimes(1);
