@@ -1,0 +1,34 @@
+{
+  "": {
+    "entityTypes": {
+      "Agent": {},
+      "Calendar": {}
+    },
+    "actions": {
+      "calendar.event.create": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Calendar"],
+          "context": {
+            "type": "Record",
+            "attributes": {
+              "tenant": { "type": "String" }
+            }
+          }
+        }
+      },
+      "calendar.event.delete": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Calendar"],
+          "context": {
+            "type": "Record",
+            "attributes": {
+              "tenant": { "type": "String" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

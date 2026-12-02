@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentguardrail.dev/schemas/authorization-request.v1.json",
+  "title": "AgentGuardrail Authorization Request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["principal", "action", "resource", "tenant"],
+  "properties": {
+    "principal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "const": "agent" },
+        "id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "tenant": { "type": "string", "minLength": 1 }
+  }
+}

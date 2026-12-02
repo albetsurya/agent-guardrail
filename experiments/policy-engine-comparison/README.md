@@ -24,7 +24,18 @@ cargo run --release -- build/policy.wasm
 
 OPA bundles normally place the Wasm module at `policy.wasm`; if the installed OPA version extracts it under a different path, pass that path as the first argument to the binary.
 
-The runner evaluates the same five cases in both engines:
+## Shared request contract
+
+The canonical OPA-shaped request is versioned in `schemas/authorization-request.v1.schema.json`. It requires:
+- a principal with `type = "agent"` and a non-empty `id`;
+- an action object with a non-empty `id`;
+- a resource object with a non-empty `id`;
+- a non-empty `tenant`;
+- no undeclared fields at the request or nested-object level.
+
+`schemas/cedar-schema.json` expresses the corresponding Cedar entity types, action applicability, and required tenant context. Both schemas are fixtures for the same v1 contract; they are not yet wired into the runner's runtime validation path. The next implementation step is to validate requests against both representations and test malformed inputs before treating the schema comparison as complete.
+
+The runner evaluates the same five valid policy cases in both engines:
 1. registered agent and target resource -> ALLOW;
 2. unknown agent -> DENY;
 3. agent matching both a permit and an explicit forbid -> DENY;
