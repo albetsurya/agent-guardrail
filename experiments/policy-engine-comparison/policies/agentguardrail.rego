@@ -7,8 +7,21 @@ default decision := {
   "reason_code": "request.invalid",
 }
 
+valid_delegation if {
+  not input.delegation
+}
+
+valid_delegation if {
+  is_object(input.delegation)
+  is_object(input.delegation.subject)
+  input.delegation.subject.type == "human"
+  is_string(input.delegation.subject.id)
+  input.delegation.subject.id != ""
+}
+
 valid_request if {
   is_object(input)
+  valid_delegation
   is_object(input.principal)
   is_string(input.principal.type)
   input.principal.type == "agent"
@@ -39,12 +52,33 @@ else := {
 }
 
 else := {
+  "outcome": "DENY",
+  "reason_code": "delegation.subject_not_authorized",
+} if {
+  input.principal.id == "calendar-assistant"
+  input.action.id == "calendar.event.create"
+  input.resource.id == "team-calendar"
+  input.delegation.subject.id != "alice"
+}
+
+else := {
   "outcome": "ALLOW",
   "reason_code": "policy.permit",
 } if {
   input.principal.id == "calendar-assistant"
   input.action.id == "calendar.event.create"
   input.resource.id == "team-calendar"
+  not input.delegation
+}
+
+else := {
+  "outcome": "ALLOW",
+  "reason_code": "policy.delegated_permit",
+} if {
+  input.principal.id == "calendar-assistant"
+  input.action.id == "calendar.event.create"
+  input.resource.id == "team-calendar"
+  input.delegation.subject.id == "alice"
 }
 
 else := {
