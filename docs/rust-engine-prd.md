@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Policy Engine — PRD
 
-**Status:** Approved architecture baseline / M1 domain foundation implemented and CI-verified (17 Rust unit tests; Ubuntu, macOS, Windows)  
+**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending  
 **Version:** 0.1.0  
 **Parent product:** AgentGuardrail 0.1.3  
 **Target:** Rust policy evaluator integrated into the existing TypeScript monorepo
@@ -90,7 +90,7 @@ Expose the evaluator through a small NAPI-RS binding consumed by an adapter in t
 ### FR-08 — Compatibility
 Preserve the existing `.agentguardrail/` data format and public TypeScript package behavior. Any contract change requires explicit versioning and tests.
 
-## 8. Non-functional requirements
+## 7A. M2 evaluator behavior\n\nThe initial `ag-policy` crate evaluates the structured scope/proposal transitions represented by the v1 domain contract:\n\n- Creating a scope-change proposal against a draft scope may return `ALLOW` for proposal creation only.\n- A proposed change against an approved scope returns `REQUIRE_APPROVAL`.\n- Applying a change requires a pending proposal and a matching approval attestation whose declared decision, source, proposal ID/revision, and scope version are consistent.\n- Rejected/deferred/non-pending proposals, stale expected revisions, and mismatched approval context are denied.\n- Unsupported contract/policy versions and malformed inputs return `INVALID`.\n- Generic action evaluation returns `INVALID` until the contract carries a structured action classification; the evaluator does not guess whether natural-language work is in scope.\n\nAn approval attestation is a caller-supplied consistency record, not proof of a human. `ALLOW` is never sufficient by itself to authorize persistence or execute an action. The TypeScript Core must obtain the human decision through its trusted workflow and remains the only component that mutates canonical state.\n\n## 8. Non-functional requirements
 
 - Pure policy evaluation: no filesystem, network, environment-variable, or clock access.
 - Rust stable toolchain.
