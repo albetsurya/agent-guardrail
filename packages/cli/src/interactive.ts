@@ -55,15 +55,12 @@ export function createLinePrompter(input: Readable, output: Writable) {
 
 export async function requireHumanConfirmation(
   promptMessage: string,
-  confirmedFlag: boolean,
   streams: InteractiveStreams = {},
 ): Promise<void> {
-  if (confirmedFlag) return;
-
   const input = streams.input ?? defaultInput;
   const output = streams.output ?? defaultOutput;
   if (!input.isTTY) {
-    throw new ApprovalRequiredError('Explicit human confirmation is required. Re-run interactively or pass --confirm.');
+    throw new ApprovalRequiredError('Explicit human confirmation requires an interactive terminal (TTY).');
   }
 
   const prompter = createLinePrompter(input, output);
