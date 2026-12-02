@@ -96,6 +96,11 @@ export class ProjectService {
       if (expectedRevision !== undefined && current.revision !== expectedRevision) {
         throw new RevisionConflictError('brief', expectedRevision, current.revision);
       }
+      if (current.status === 'approved') {
+        throw new ApprovalRequiredError(
+          'Approved brief cannot be edited in place. Create a governed change proposal and obtain human approval.',
+        );
+      }
       const updated = BriefSchema.parse({
         ...current,
         ...fields,
