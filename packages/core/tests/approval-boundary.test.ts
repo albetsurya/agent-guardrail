@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -43,9 +43,12 @@ describe('Core approval boundary', () => {
     const scopeRaw = await readFile(path.join(store.stateRoot, 'scope.json'), 'utf8');
     expect(JSON.parse(scopeRaw).in_scope).toEqual(['Core guardrails']);
 
-    // MCP/SDK callers cannot erase approved governance state by reinitializing with overwrite=true.
+    // Model persisted human-approved state, then verify a non-interactive caller cannot erase it.
+    const approvedScope = { ...JSON.parse(scopeRaw), status: 'approved', version: scope.version + 1 };
+    await writeFile(path.join(store.stateRoot, 'scope.json'), JSON.stringify(approvedScope), 'utf8');
     await expect(store.initialize('Replacement project', true)).rejects.toBeInstanceOf(ApprovalRequiredError);
     expect((await store.project()).name).toBe('Approval boundary fixture');
+    expect((await store.scope()).status).toBe('approved');
     expect((await store.scope()).in_scope).toEqual(['Core guardrails']);
   });
 });
