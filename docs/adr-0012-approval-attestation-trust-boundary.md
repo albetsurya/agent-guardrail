@@ -158,6 +158,8 @@ The adversarial review identified an idempotency replay weakness in the MCP writ
 
 The MCP stdio regression suite exercises changed-payload key reuse. Core regression tests race two approval attempts for the same pending proposal and verify that exactly one succeeds, the scope delta is applied once, and a completed proposal cannot be approved again. Canonical key sorting also ensures semantically identical JSON objects with different property order produce the same request hash.
 
+The current idempotency store is intentionally bounded to the most recent 200 composite keys. Therefore, changed-payload rejection and exact-retry deduplication are guaranteed only while a key remains retained; after eviction, reuse of that key can execute as a new operation. This is a bounded retry cache, not permanent replay protection. Operations that require durable one-time semantics (especially approvals and security-sensitive external actions) must use a dedicated durable nonce/receipt ledger rather than relying on this cache.
+
 ### Adversarial coverage and limits
 
 - **Replay:** covered for MCP idempotency-key reuse with changed parameters and for repeated scope-proposal decisions.
