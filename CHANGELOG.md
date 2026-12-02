@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Added an npm platform selector with optional native packages for Linux x64 GNU/glibc, macOS x64/arm64, and Windows x64 MSVC. Core now resolves the Rust evaluator through this selector; unsupported targets fail closed.
+- Added native build and package verification for the matching platform artifact in CI.
+
+### Added
 - Integrated the Rust policy evaluator through NAPI-RS into Core scope-proposal creation and approved scope-change application; Core retains human approval, locking, audit, and persistence.
 
 ### Security
