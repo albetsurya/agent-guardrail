@@ -128,7 +128,7 @@ export async function runInteractiveKickoff(
           finalBrief = await store.approveBrief(true);
         }
       } else {
-        output.write('Brief approval skipped: explicit approval requires an interactive terminal (TTY).\\n');
+        output.write('Brief approval skipped: explicit approval requires an interactive terminal (TTY).\n');
       }
     }
 
@@ -139,7 +139,7 @@ export async function runInteractiveKickoff(
           finalScope = await store.approveScope(true);
         }
       } else {
-        output.write('Scope approval skipped: explicit approval requires an interactive terminal (TTY).\\n');
+        output.write('Scope approval skipped: explicit approval requires an interactive terminal (TTY).\n');
       }
     }
 
