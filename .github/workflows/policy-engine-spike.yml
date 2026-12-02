@@ -27,6 +27,10 @@ on:
         type: number
         default: 10
 
+concurrency:
+  group: policy-engine-spike-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
