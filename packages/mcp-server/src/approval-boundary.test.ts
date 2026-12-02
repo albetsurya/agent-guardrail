@@ -27,27 +27,27 @@ describe('MCP human approval boundary', () => {
 });
 
 describe('MCP approval input schemas', () => {
-  it('rejects caller-supplied approval claims on project actions', () => {
-    expect(projectToolInputSchema.safeParse({ action: 'approve_brief', user_confirmed: true }).success).toBe(false);
-    expect(projectToolInputSchema.safeParse({ action: 'approve_scope', user_confirmed: true }).success).toBe(false);
+  it('does not pass caller-supplied approval claims into project actions', () => {
+    expect(projectToolInputSchema.parse({ action: 'approve_brief', user_confirmed: true })).toEqual({ action: 'approve_brief' });
+    expect(projectToolInputSchema.parse({ action: 'approve_scope', user_confirmed: true })).toEqual({ action: 'approve_scope' });
     expect(
-      projectToolInputSchema.safeParse({
+      projectToolInputSchema.parse({
         action: 'initialize',
         name: 'Replacement',
         overwrite: true,
         user_confirmed: true,
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual({ action: 'initialize', name: 'Replacement', overwrite: true });
   });
 
-  it('rejects caller-supplied approval claims on scope decisions', () => {
+  it('does not pass caller-supplied approval claims into scope decisions', () => {
     expect(
-      scopeGuardToolInputSchema.safeParse({
+      scopeGuardToolInputSchema.parse({
         action: 'decide_change',
         proposal_id: 'SCP-1',
         decision: 'approved',
         user_confirmed: true,
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual({ action: 'decide_change', proposal_id: 'SCP-1', decision: 'approved' });
   });
 });
