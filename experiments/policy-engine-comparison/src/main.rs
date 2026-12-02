@@ -494,6 +494,46 @@ async fn run_benchmark(
     Ok(())
 }
 
+
+async fn run_scale_check(
+    scale_dir: &str,
+    cedar_schema: &Schema,
+    validator: &Validator,
+) -> Result<()> {
+    for size in [10, 100, 1000] {
+        let directory = format!("{scale_dir}/{size}");
+        let cedar_source = fs::read_to_string(format!("{directory}/policy.cedar"))
+            .with_context(|| format!("read generated Cedar policy for size {size}"))?;
+        let cedar_policy: PolicySet = cedar_source
+            .parse()
+            .with_context(|| format!("parse generated Cedar policy for size {size}"))?;
+        let mut opa = OpaEvaluator::load(&format!("{directory}/policy.wasm")).await?;
+        let corpus: Value = serde_json::from_slice(
+            &fs::read(format!("{directory}/requests.json"))
+                .with_context(|| format!("read scale request corpus for size {size}"))?,
+        )?;
+        let cases = corpus
+            .as_array()
+            .context("scale request corpus must be a JSON array")?;
+        anyhow::ensure!(cases.len() == 7, "scale workload {size} must contain exactly seven cases");
+
+        for case in cases {
+            let name = case.get("name").and_then(Value::as_str).context("scale case missing name")?;
+            let expected = case.get("expected").and_then(Value::as_str).context("scale case missing expected outcome")?;
+            let input = case.get("input").context("scale case missing input")?;
+            anyhow::ensure!(validate_input(validator, input), "scale case {name} at size {size} failed JSON Schema validation");
+            let cedar = cedar_policy_decision(&cedar_policy, cedar_schema, input)?;
+            let opa_result = opa.policy_decision(input).await?;
+            anyhow::ensure!(
+                cedar == expected && opa_result == expected && cedar == opa_result,
+                "scale correctness failed (size={size}, case={name}): expected {expected}, Cedar {cedar}, OPA {opa_result}"
+            );
+        }
+        println!("Scale correctness passed: {size} independent permits, {} cases.", cases.len());
+    }
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let policy_source =
@@ -542,6 +582,16 @@ async fn main() -> Result<()> {
     }
     opa.assert_undefined_is_not_a_decision().await?;
     println!("All {} comparison cases passed.", cases().len());
+
+    if args.iter().any(|arg| arg == "--scale-check") {
+        let scale_dir = args
+            .iter()
+            .position(|arg| arg == "--scale-dir")
+            .and_then(|index| args.get(index + 1))
+            .map(String::as_str)
+            .unwrap_or("build/scale-workloads");
+        run_scale_check(scale_dir, &cedar_schema, &validator).await?;
+    }
 
     if args.iter().any(|arg| arg == "--benchmark") {
         let iterations = args
