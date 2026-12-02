@@ -57,7 +57,10 @@ export class ProjectService {
             'INVALID_STATE',
           );
         }
-        if (overwrite) {
+        if (overwrite && entries.length > 0) {
+          await requireCoreTerminalApproval(
+            `Destructively overwrite the existing AgentGuardrail project with "${name}"?\nExisting state entries to be removed: ${entries.join(', ')}`,
+          );
           await Promise.all(
             entries.map((entry) => rm(path.join(this.storage.stateRoot, entry), { recursive: true, force: true })),
           );
