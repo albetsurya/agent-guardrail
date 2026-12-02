@@ -124,11 +124,30 @@ The current `--benchmark` runner is intentionally narrower than this protocol:
 A sample is the elapsed duration of a batch of N calls. The reported p50/p95/p99 are
 percentiles across batch durations; they are **not** per-request latency percentiles.
 Invalid request cases are correctness-gated but excluded from policy evaluation timing.
-The initial output also does not isolate schema-validation cost, cold initialization,
-large policy/entity workloads, memory, or artifact size. Environment metadata is
-currently limited to OS, architecture, and available parallelism.
+The harness now records the following environment and artifact metadata when
+`--benchmark` is enabled:
+
+- OS and architecture reported by Rust;
+- available process parallelism;
+- Rust compiler version (captured by CI);
+- OPA CLI version (captured by CI);
+- SHA-256 of `Cargo.lock`;
+- OPA Wasm module byte size;
+- benchmark executable byte size.
+
+These fields improve reproducibility, but they are not a complete environment record.
+CPU model, physical/logical core topology, RAM, kernel version, target triple, build
+profile/compiler flags, Cedar crate version, `opa-wasm` and Wasmtime versions, policy
+corpus hash, and power/virtualization conditions are still not recorded in the result.
+
+The harness still does not measure cold initialization, large policy/entity workloads,
+or process memory/RSS. Artifact byte sizes are recorded, but this does not replace a
+full deployment-footprint analysis. The latest CI run validates the build and the
+15-case correctness comparison; its opt-in warm benchmark step was skipped, so it
+does not produce new performance measurements.
 
 Therefore, the current harness does not yet satisfy the full measurement/reporting
 protocol above. Do not publish its results as p95/p99 request latency or production
-capacity data. Follow-up work must add larger deterministic workloads, cold-start sampling, richer
-environment metadata, and memory/footprint collection before an engine decision.
+capacity data. Follow-up work must add larger deterministic workloads, cold-start
+sampling, complete environment metadata, and memory/footprint collection before an
+engine decision.
