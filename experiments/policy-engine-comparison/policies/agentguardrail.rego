@@ -14,11 +14,11 @@ decision := {
   input.principal.id == "revoked-agent"
 }
 
-decision := {
+else := {
   "outcome": "ALLOW",
   "reason_code": "policy.permit",
 } if {
-  input.principal.id == "calendar-assistant"
+  input.principal.id in {"calendar-assistant", "revoked-agent"}
   input.action.id == "calendar.event.create"
   input.resource.id == "team-calendar"
 }
