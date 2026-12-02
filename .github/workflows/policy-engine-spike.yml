@@ -34,6 +34,10 @@ jobs:
           sudo mv /tmp/opa /usr/local/bin/opa
           opa version
 
+      - name: Validate Rego policy
+        working-directory: experiments/policy-engine-comparison
+        run: opa check --strict policies/agentguardrail.rego
+
       - name: Build OPA policy bundle
         working-directory: experiments/policy-engine-comparison
         run: |
