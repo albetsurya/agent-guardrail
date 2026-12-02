@@ -29,4 +29,4 @@ cargo fmt --manifest-path rust/Cargo.toml --all -- --check
 cargo test --manifest-path rust/Cargo.toml --workspace
 ```
 
-The CI workflow runs formatting, Clippy, and tests on Ubuntu, macOS, and Windows. M1 domain foundation verification passed in [GitHub Actions run #163](https://github.com/albetsurya/agent-guardrail/actions/runs/46781920164) at commit `8639ccf`. The crate's 17 unit tests passed, along with the repository's TypeScript lint, typecheck, test, and build steps. Release packaging verification runs on Ubuntu in this workflow.
+The CI workflow runs formatting, Clippy, and tests on Ubuntu, macOS, and Windows. M1 domain foundation and the full repository checks passed in [GitHub Actions run](https://github.com/albetsurya/agent-guardrail/actions/runs/46782913246) at code commit `5068deb`. The crate's 17 unit tests passed on all three operating systems, along with TypeScript lint, typecheck, integration tests, and builds. Release packaging verification runs on Ubuntu in this workflow.
