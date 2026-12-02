@@ -9,6 +9,7 @@ vi.mock('../src/approval.js', () => ({
 }));
 
 import {
+  ApprovalRequiredError,
   CorruptStateError,
   DependencyCycleError,
   GuardrailError,
@@ -189,6 +190,42 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(drift.alignment.proposal_id).toBe(drift.proposal?.id);
     expect(await store.listAlignmentChecks()).toHaveLength(2);
     expect(await store.listProposals('pending_approval')).toHaveLength(1);
+  });
+
+  it('does not apply a scope proposal until the baseline scope is approved', async () => {
+    await store.saveScope(['Authentication'], ['Payments']);
+    const proposal = await store.proposeScopeChange(
+      'Add reporting',
+      'The reporting view was requested after MVP approval.',
+      'Adds a new reporting surface.',
+      ['Reporting dashboard'],
+    );
+
+    await expect(store.decideScopeChange(proposal.id, 'approved', 'Accepted', proposal.revision)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+      message: 'Scope changes can only be applied after the baseline scope has been approved.',
+    });
+    expect(await store.getScopeWithProposals()).toMatchObject({
+      status: 'draft',
+      in_scope: ['Authentication'],
+      pending_proposals: [expect.objectContaining({ id: proposal.id, status: 'pending_approval' })],
+    });
+
+    const baseline = await store.approveScope();
+    expect(baseline.status).toBe('approved');
+    const approvedProposal = await store.decideScopeChange(
+      proposal.id,
+      'approved',
+      'Accepted after baseline approval',
+      proposal.revision,
+    );
+
+    expect(approvedProposal.status).toBe('approved');
+    expect(await store.scope()).toMatchObject({
+      status: 'approved',
+      in_scope: ['Authentication', 'Reporting dashboard'],
+      version: baseline.version + 1,
+    });
   });
 
   it('enforces optimistic revision checks across mutable entities', async () => {
