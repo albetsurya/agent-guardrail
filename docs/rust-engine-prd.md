@@ -94,8 +94,8 @@ Preserve the existing `.agentguardrail/` data format and public TypeScript packa
 
 The initial `ag-policy` crate evaluates the structured scope/proposal transitions represented by the v1 domain contract:
 
-- Creating a scope-change proposal against a draft scope may return `ALLOW` for proposal creation only.
-- Creating a proposal against an approved scope is allowed as a proposal-only operation; applying it returns `REQUIRE_APPROVAL` until matching approval context is supplied.
+- Creating a scope-change proposal may return `ALLOW` regardless of scope status; this records a proposal only and never applies its delta.
+- Applying a proposal to an approved scope returns `REQUIRE_APPROVAL` until matching approval context is supplied.
 - Applying a change requires a pending proposal and a matching approval attestation whose declared decision, source, proposal ID/revision, and scope version are consistent.
 - Rejected/deferred/non-pending proposals, stale expected revisions, and mismatched approval context are denied.
 - Unsupported contract/policy versions and malformed inputs return `INVALID`.
