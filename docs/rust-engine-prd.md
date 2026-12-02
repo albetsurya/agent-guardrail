@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Policy Engine — PRD
 
-**Status:** Approved architecture baseline / implementation not started  
+**Status:** Approved architecture baseline / M1 domain foundation added; verification pending  
 **Version:** 0.1.0  
 **Parent product:** AgentGuardrail 0.1.3  
 **Target:** Rust policy evaluator integrated into the existing TypeScript monorepo
