@@ -42,4 +42,4 @@ export const scopeGuardToolInputSchema = z.object({
   author: z.string().optional(),
   supersedes_id: z.string().optional(),
   idempotency_key: z.string().min(1).max(128).optional(),
-  });
+});
