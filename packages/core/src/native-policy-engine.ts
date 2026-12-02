@@ -1,0 +1,106 @@
+import { loadNativeEngine, type NativePolicyModule } from '@agent-guardrail/native';
+import { GuardrailError } from './errors.js';
+
+export type NativePolicyOperation = 'evaluate_action' | 'propose_scope_change' | 'apply_scope_change';
+export type NativeScopeStatus = 'draft' | 'approved';
+export type NativeProposalStatus = 'pending_approval' | 'approved' | 'rejected' | 'deferred';
+export type NativeApprovalDecision = 'approved' | 'rejected' | 'deferred';
+
+export interface NativePolicyRequest {
+  contract_version: number;
+  policy_version: number;
+  operation: NativePolicyOperation;
+  scope_status: NativeScopeStatus;
+  scope_version: number;
+  expected_scope_version: number | null;
+  proposal: {
+    proposal_id: string;
+    proposal_revision: number;
+    status: NativeProposalStatus;
+  } | null;
+  approval: {
+    decision: NativeApprovalDecision;
+    source: 'interactive_cli';
+    proposal_id: string;
+    proposal_revision: number;
+    scope_version: number;
+  } | null;
+  proposed_delta: string[];
+}
+
+export interface NativePolicyResponse {
+  contract_version: number;
+  policy_version: number;
+  outcome: 'ALLOW' | 'DENY' | 'REQUIRE_APPROVAL' | 'INVALID';
+  reason_code: string;
+  explanation_key: string;
+  approval_required: boolean;
+  scope_version: number;
+  proposal_id: string | null;
+}
+
+export interface PolicyEnginePort {
+  evaluate(request: NativePolicyRequest): NativePolicyResponse;
+}
+
+type NativeModuleLoader = () => NativePolicyModule;
+
+function isPolicyResponse(value: unknown): value is NativePolicyResponse {
+  if (!value || typeof value !== 'object') return false;
+  const response = value as Record<string, unknown>;
+  return (
+    typeof response.contract_version === 'number' &&
+    typeof response.policy_version === 'number' &&
+    ['ALLOW', 'DENY', 'REQUIRE_APPROVAL', 'INVALID'].includes(String(response.outcome)) &&
+    typeof response.reason_code === 'string' &&
+    typeof response.explanation_key === 'string' &&
+    typeof response.approval_required === 'boolean' &&
+    typeof response.scope_version === 'number' &&
+    (typeof response.proposal_id === 'string' || response.proposal_id === null)
+  );
+}
+
+/**
+ * Create the Rust-backed evaluator adapter.
+ *
+ * The native module is loaded explicitly and fails closed when its platform
+ * binary is missing. No TypeScript policy fallback is provided.
+ */
+export function createNativePolicyEngine(
+  loadModule: NativeModuleLoader = loadNativeEngine,
+): PolicyEnginePort {
+  let native: NativePolicyModule;
+  try {
+    native = loadModule();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Unknown native module load error.';
+    throw new GuardrailError(
+      `Rust policy engine is unavailable: ${detail}`,
+      'NATIVE_ENGINE_UNAVAILABLE',
+    );
+  }
+
+  return {
+    evaluate(request) {
+      let responseJson: string;
+      try {
+        responseJson = native.evaluatePolicy(JSON.stringify(request));
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : 'Unknown native evaluation error.';
+        throw new GuardrailError(`Rust policy evaluation failed: ${detail}`, 'NATIVE_ENGINE_ERROR');
+      }
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(responseJson);
+      } catch {
+        throw new GuardrailError('Rust policy engine returned malformed JSON.', 'NATIVE_ENGINE_ERROR');
+      }
+
+      if (!isPolicyResponse(parsed)) {
+        throw new GuardrailError('Rust policy engine returned an invalid response contract.', 'NATIVE_ENGINE_ERROR');
+      }
+      return parsed;
+    },
+  };
+}
