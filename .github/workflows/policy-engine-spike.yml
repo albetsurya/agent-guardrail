@@ -42,7 +42,7 @@ jobs:
         working-directory: experiments/policy-engine-comparison
         run: |
           mkdir -p build
-          opa build -t wasm -e agentguardrail/authz/decision -o build/agentguardrail.tar.gz policies/agentguardrail.rego
+          opa build -t wasm -e agentguardrail/authz/decision -e agentguardrail/authz/undefined_probe -o build/agentguardrail.tar.gz policies/agentguardrail.rego
           tar -xzf build/agentguardrail.tar.gz -C build
           test -s build/policy.wasm
 
