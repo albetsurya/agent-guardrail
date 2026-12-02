@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Approved architecture baseline / M1 domain foundation implemented and CI-verified (17 Rust unit tests; Ubuntu, macOS, Windows)  
+**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -66,11 +66,12 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 - Strict input validation and contract version checks.
 
 ### `ag-policy`
-- Pure policy evaluation functions.
-- Approved-scope immutability rules.
-- Proposal and approval precondition checks.
-- Revision consistency checks.
-- Deterministic explanation keys.
+- Pure policy evaluation functions over `ag-domain` DTOs.
+- Approved-scope proposal gating and pending-proposal application checks.
+- Approval-attestation consistency checks (not human identity authentication).
+- Expected scope revision consistency checks.
+- Fail-closed handling for unsupported versions and missing action classification.
+- Deterministic outcomes, reason codes, and explanation keys.
 
 ### `bindings/node`
 - Small NAPI-RS boundary.
