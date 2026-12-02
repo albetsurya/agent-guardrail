@@ -29,12 +29,7 @@ export interface RecordAlignmentCheckInput {
 export class AlignmentService {
   private policyEngine: PolicyEnginePort | undefined;
 
-  constructor(
-    private readonly storage: StorageEngine,
-    policyEngine?: PolicyEnginePort,
-  ) {
-    this.policyEngine = policyEngine;
-  }
+  constructor(private readonly storage: StorageEngine) {}
 
   private getPolicyEngine(): PolicyEnginePort {
     this.policyEngine ??= createNativePolicyEngine();
@@ -43,7 +38,7 @@ export class AlignmentService {
 
   private evaluatePolicy(request: NativePolicyRequest): NativePolicyResponse {
     const response = this.getPolicyEngine().evaluate(request);
-    if (response.outcome !== 'ALLOW') {
+    if (response.outcome !== 'ALLOW' || response.approval_required) {
       throw new GuardrailError(
         `Rust policy evaluation did not allow this operation (${response.reason_code}: ${response.explanation_key}).`,
         response.outcome === 'REQUIRE_APPROVAL' ? 'APPROVAL_REQUIRED' : 'INVALID_STATE',
