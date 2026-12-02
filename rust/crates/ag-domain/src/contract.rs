@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{CONTRACT_VERSION, POLICY_VERSION, ReasonCode};
+use crate::{ReasonCode, CONTRACT_VERSION, POLICY_VERSION};
 
 /// Operation submitted for deterministic policy evaluation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
