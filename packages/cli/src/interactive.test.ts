@@ -12,9 +12,7 @@ describe('interactive human approval', () => {
       },
     });
 
-    await expect(requireHumanConfirmation('Approve?', { input, output })).rejects.toBeInstanceOf(
-      ApprovalRequiredError,
-    );
+    await expect(requireHumanConfirmation('Approve?', { input, output })).rejects.toBeInstanceOf(ApprovalRequiredError);
   });
 
   it('does not approve brief or scope from piped kickoff input', async () => {
