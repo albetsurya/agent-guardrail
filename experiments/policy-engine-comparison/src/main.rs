@@ -551,6 +551,7 @@ async fn run_scale_check(
 
 async fn run_scale_benchmark(
     scale_dir: &str,
+    cedar_schema: &Schema,
     validator: &Validator,
     iterations: usize,
     repetitions: usize,
@@ -586,7 +587,7 @@ async fn run_scale_benchmark(
 
             let cedar_result = cedar_policy_decision(
                 &cedar_policy,
-                &load_cedar_schema_for_scale()?,
+                cedar_schema,
                 input
             )?;
             let opa_result = opa.policy_decision(input).await?;
@@ -597,7 +598,7 @@ async fn run_scale_benchmark(
             anyhow::ensure!(validate_input(validator, input), "scale case {name} is invalid against shared JSON Schema");
 
             for _ in 0..1_000 {
-                std::hint::black_box(cedar_result);
+                std::hint::black_box(cedar_policy_decision(&cedar_policy, cedar_schema, input)?);
                 std::hint::black_box(opa.policy_decision(input).await?);
             }
 
@@ -611,7 +612,7 @@ async fn run_scale_benchmark(
                     for _ in 0..iterations {
                         std::hint::black_box(cedar_policy_decision(
                             &cedar_policy,
-                            &load_cedar_schema_for_scale()?,
+                            cedar_schema,
                             input
                         )?);
                     }
@@ -625,11 +626,8 @@ async fn run_scale_benchmark(
 
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        std::hint::black_box(cedar_policy_decision(
-                            &cedar_policy,
-                            &load_cedar_schema_for_scale()?,
-                            input
-                        )?);
+                        anyhow::ensure!(validate_input(validator, input), "schema validation failed during scale timing");
+                        std::hint::black_box(cedar_policy_decision(&cedar_policy, cedar_schema, input)?);
                     }
                     cedar_e2e_samples.push(start.elapsed().as_nanos());
 
@@ -650,7 +648,7 @@ async fn run_scale_benchmark(
                     for _ in 0..iterations {
                         std::hint::black_box(cedar_policy_decision(
                             &cedar_policy,
-                            &load_cedar_schema_for_scale()?,
+                            cedar_schema,
                             input
                         )?);
                     }
@@ -665,11 +663,8 @@ async fn run_scale_benchmark(
 
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        std::hint::black_box(cedar_policy_decision(
-                            &cedar_policy,
-                            &load_cedar_schema_for_scale()?,
-                            input
-                        )?);
+                        anyhow::ensure!(validate_input(validator, input), "schema validation failed during scale timing");
+                        std::hint::black_box(cedar_policy_decision(&cedar_policy, cedar_schema, input)?);
                     }
                     cedar_e2e_samples.push(start.elapsed().as_nanos());
                 }
@@ -719,10 +714,6 @@ async fn run_scale_benchmark(
     Ok(())
 }
 
-fn load_cedar_schema_for_scale() -> Result<Schema> {
-    Schema::from_json_file(fs::File::open("schemas/cedar-schema.json")?)
-        .context("load Cedar schema for scale benchmark")
-}
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -815,7 +806,7 @@ async fn main() -> Result<()> {
                 .and_then(|index| args.get(index + 1))
                 .map(String::as_str)
                 .unwrap_or("build/scale-workloads");
-            run_scale_benchmark(scale_dir, &validator, iterations, repetitions).await?;
+            run_scale_benchmark(scale_dir, &cedar_schema, &validator, iterations, repetitions).await?;
         }
     }
     Ok(())
