@@ -409,7 +409,7 @@ export function createServer(): McpServer {
     'guardrail_scope_guard',
     {
       description:
-        'Check alignment, propose scope changes, reject/defer proposals, or append decisions. Approval of scope changes is CLI-only and requires interactive human confirmation.',
+        'Check alignment, propose scope changes, or append decisions. All scope-change decisions are CLI-only and require interactive human confirmation.',
       inputSchema: z.object({
         action: z.enum(['check_alignment', 'propose_change', 'decide_change', 'record_decision']),
         request_summary: z.string().min(1).optional(),
