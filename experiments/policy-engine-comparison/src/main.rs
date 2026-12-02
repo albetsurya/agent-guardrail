@@ -59,11 +59,20 @@ fn assert_cedar_rejects_malformed_schema_data(schema: &Schema) -> Result<()> {
     let action: cedar_policy::EntityUid =
         r#"Action::"calendar.event.create""#.parse()?;
 
-    let malformed_context =
-        Context::from_json_value(json!({"tenant": 42}), Some((schema, &action)));
+    let malformed_context = Context::from_json_value(json!({"tenant": 42}), None)?;
+    let principal: cedar_policy::EntityUid =
+        r#"Agent::"malformed-context-agent""#.parse()?;
+    let resource: cedar_policy::EntityUid = r#"Calendar::"team-calendar""#.parse()?;
+    let malformed_request = Request::new(
+        principal,
+        action,
+        resource,
+        malformed_context,
+        Some(schema),
+    );
     anyhow::ensure!(
-        malformed_context.is_err(),
-        "Cedar accepted a context whose tenant has the wrong type"
+        malformed_request.is_err(),
+        "Cedar accepted a request whose tenant context has the wrong type"
     );
 
     let malformed_entities = Entities::from_json_value(
