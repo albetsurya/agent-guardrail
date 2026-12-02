@@ -1,6 +1,4 @@
-use crate::{
-    CONTRACT_VERSION, EvaluationRequest, POLICY_VERSION, PolicyOperation,
-};
+use crate::{EvaluationRequest, PolicyOperation, CONTRACT_VERSION, POLICY_VERSION};
 
 /// Upper bounds keep native-boundary inputs predictable and cheap to validate.
 pub const MAX_PROPOSED_DELTA_ITEMS: usize = 128;
@@ -69,10 +67,7 @@ pub fn validate_request(request: &EvaluationRequest) -> Result<(), DomainValidat
         if proposal.proposal_revision == 0 {
             return Err(DomainValidationError::ZeroRevision);
         }
-    } else if matches!(
-        request.operation,
-        PolicyOperation::ApplyScopeChange
-    ) {
+    } else if matches!(request.operation, PolicyOperation::ApplyScopeChange) {
         return Err(DomainValidationError::MissingProposal);
     }
 
@@ -100,8 +95,8 @@ fn validate_identifier(value: &str) -> Result<(), DomainValidationError> {
 mod tests {
     use super::*;
     use crate::{
-        ApprovalAttestation, ApprovalDecision, ApprovalSource, EvaluationRequest,
-        PolicyOperation, ProposalContext, ProposalStatus, ScopeStatus,
+        ApprovalAttestation, ApprovalDecision, ApprovalSource, EvaluationRequest, PolicyOperation,
+        ProposalContext, ProposalStatus,
     };
 
     fn request() -> EvaluationRequest {
