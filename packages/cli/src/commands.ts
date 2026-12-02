@@ -384,7 +384,6 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
         async () => {
           await requireHumanConfirmation(
             `Approve scope proposal ${proposalId}?`,
-            
             ctx.streams,
           );
           const expectedRevision =
@@ -406,7 +405,7 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
     .action(async (proposalId: string, options) => {
       await handle(
         async () => {
-          await requireHumanConfirmation(`Reject scope proposal ${proposalId}?`,  ctx.streams);
+          await requireHumanConfirmation(`Reject scope proposal ${proposalId}?`, ctx.streams);
           const expectedRevision =
             options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision');
           return store().decideScopeChange(proposalId, 'rejected', true, options.note ?? '', expectedRevision);
