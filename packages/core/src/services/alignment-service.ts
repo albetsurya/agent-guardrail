@@ -1,3 +1,4 @@
+import { requireCoreTerminalApproval } from '../approval.js';
 import { ApprovalRequiredError, GuardrailError, RevisionConflictError } from '../errors.js';
 import {
   type AlignmentCheck,
@@ -42,13 +43,10 @@ export class AlignmentService {
   async decideScopeChange(
     proposalId: string,
     decision: 'approved' | 'rejected' | 'deferred',
-    userConfirmed: boolean,
     note = '',
     expectedRevision?: number,
   ): Promise<ScopeProposal> {
-    if (!userConfirmed) {
-      throw new ApprovalRequiredError('An explicit human confirmation is required.');
-    }
+    await requireCoreTerminalApproval(`Confirm ${decision} for scope proposal ${proposalId}?`);
     return this.storage.withWriteLock(async () => {
       const targetPath = this.storage.collectionPath('proposals', proposalId);
       const proposal = await this.storage.readJson(targetPath, ScopeProposalSchema);
