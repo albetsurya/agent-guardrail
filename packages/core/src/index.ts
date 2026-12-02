@@ -11,3 +11,4 @@ export * from './services/session-service.js';
 export * from './services/verification-service.js';
 export * from './storage.js';
 export * from './store.js';
+export * from './native-policy-engine.js';
