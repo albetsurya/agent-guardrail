@@ -1,6 +1,6 @@
 import { ApprovalRequiredError } from '@agent-guardrail/core';
-import { projectToolInputSchema, scopeGuardToolInputSchema } from './approval-schemas.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { projectToolInputSchema, scopeGuardToolInputSchema } from './approval-schemas.js';
 
 let rejectMcpHumanApproval: (action: string) => never;
 
@@ -31,8 +31,12 @@ describe('MCP approval input schemas', () => {
     expect(projectToolInputSchema.safeParse({ action: 'approve_brief', user_confirmed: true }).success).toBe(false);
     expect(projectToolInputSchema.safeParse({ action: 'approve_scope', user_confirmed: true }).success).toBe(false);
     expect(
-      projectToolInputSchema.safeParse({ action: 'initialize', name: 'Replacement', overwrite: true, user_confirmed: true })
-        .success,
+      projectToolInputSchema.safeParse({
+        action: 'initialize',
+        name: 'Replacement',
+        overwrite: true,
+        user_confirmed: true,
+      }).success,
     ).toBe(false);
   });
 
