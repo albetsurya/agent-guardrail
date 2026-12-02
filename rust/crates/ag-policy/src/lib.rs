@@ -339,6 +339,63 @@ mod tests {
     }
 
     #[test]
+    fn rejected_approval_decision_is_rejected() {
+        let mut input = request(PolicyOperation::ApplyScopeChange);
+        input.proposal = Some(pending_proposal());
+        let mut approval = matching_approval();
+        approval.decision = ApprovalDecision::Rejected;
+        input.approval = Some(approval);
+        let result = evaluate(&input);
+        assert_eq!(result.outcome, EvaluationOutcome::Deny);
+        assert_eq!(result.reason_code, ReasonCode::ApprovalContextMismatch);
+    }
+
+    #[test]
+    fn unknown_approval_source_is_rejected_during_deserialization() {
+        let approval = matching_approval();
+        let encoded = serde_json::to_value(&approval).expect("approval serializes");
+        let mut object = encoded.as_object().expect("approval is an object").clone();
+        object.insert(
+            "source".to_owned(),
+            serde_json::Value::String("mcp_caller".to_owned()),
+        );
+        let malformed: Result<ApprovalAttestation, _> = serde_json::from_value(object);
+        assert!(malformed.is_err());
+    }
+
+    #[test]
+    fn approval_for_another_scope_revision_is_rejected() {
+        let mut input = request(PolicyOperation::ApplyScopeChange);
+        input.proposal = Some(pending_proposal());
+        let mut approval = matching_approval();
+        approval.scope_version = 3;
+        input.approval = Some(approval);
+        let result = evaluate(&input);
+        assert_eq!(result.outcome, EvaluationOutcome::Deny);
+        assert_eq!(result.reason_code, ReasonCode::ApprovalContextMismatch);
+    }
+
+    #[test]
+    fn application_is_denied_when_scope_is_not_approved() {
+        let mut input = request(PolicyOperation::ApplyScopeChange);
+        input.scope_status = ScopeStatus::Draft;
+        input.proposal = Some(pending_proposal());
+        input.approval = Some(matching_approval());
+        let result = evaluate(&input);
+        assert_eq!(result.outcome, EvaluationOutcome::Deny);
+        assert_eq!(result.reason_code, ReasonCode::ScopeNotApproved);
+    }
+
+    #[test]
+    fn unsupported_policy_version_returns_invalid() {
+        let mut input = request(PolicyOperation::ProposeScopeChange);
+        input.policy_version = 99;
+        let result = evaluate(&input);
+        assert_eq!(result.outcome, EvaluationOutcome::Invalid);
+        assert_eq!(result.reason_code, ReasonCode::UnsupportedPolicyVersion);
+    }
+
+    #[test]
     fn result_is_deterministic_for_identical_requests() {
         let input = request(PolicyOperation::ProposeScopeChange);
         assert_eq!(evaluate(&input), evaluate(&input));
