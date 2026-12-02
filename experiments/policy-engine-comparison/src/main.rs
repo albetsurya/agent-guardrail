@@ -13,30 +13,94 @@ struct Case {
 
 fn cases() -> Vec<Case> {
     vec![
-        Case { name: "matching agent and resource", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "ALLOW" },
-        Case { name: "cross-tenant request", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"other-org"}), expected: "DENY" },
-        Case { name: "delegated subject on fixture allowlist", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"alice"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "ALLOW" },
-        Case { name: "delegated subject outside fixture allowlist", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"bob"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
-        Case { name: "invalid delegation subject type", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"service","id":"alice"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
-        Case { name: "delegation missing subject", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
-        Case { name: "nested delegation rejected", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"alice"},"delegation":{"subject":{"type":"human","id":"bob"}}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
-        Case { name: "unregistered agent", input: json!({"principal":{"type":"agent","id":"unknown-agent"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
-        Case { name: "revoked agent explicit deny", input: json!({"principal":{"type":"agent","id":"revoked-agent"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
-        Case { name: "wrong target resource", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"private-calendar"},"tenant":"org-demo"}), expected: "DENY" },
-        Case { name: "wrong action", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.delete"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
-        Case { name: "missing action identifier", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
-        Case { name: "wrong principal type", input: json!({"principal":{"type":"human","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
-        Case { name: "unexpected top-level field", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo","is_admin":true}), expected: "INVALID" },
-        Case { name: "missing tenant", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"}}), expected: "INVALID" },
+        Case {
+            name: "matching agent and resource",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "ALLOW",
+        },
+        Case {
+            name: "cross-tenant request",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"other-org"}),
+            expected: "DENY",
+        },
+        Case {
+            name: "delegated subject on fixture allowlist",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"alice"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "ALLOW",
+        },
+        Case {
+            name: "delegated subject outside fixture allowlist",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"bob"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "DENY",
+        },
+        Case {
+            name: "invalid delegation subject type",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"service","id":"alice"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "INVALID",
+        },
+        Case {
+            name: "delegation missing subject",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "INVALID",
+        },
+        Case {
+            name: "nested delegation rejected",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"alice"},"delegation":{"subject":{"type":"human","id":"bob"}}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "INVALID",
+        },
+        Case {
+            name: "unregistered agent",
+            input: json!({"principal":{"type":"agent","id":"unknown-agent"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "DENY",
+        },
+        Case {
+            name: "revoked agent explicit deny",
+            input: json!({"principal":{"type":"agent","id":"revoked-agent"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "DENY",
+        },
+        Case {
+            name: "wrong target resource",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"private-calendar"},"tenant":"org-demo"}),
+            expected: "DENY",
+        },
+        Case {
+            name: "wrong action",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.delete"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "DENY",
+        },
+        Case {
+            name: "missing action identifier",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "INVALID",
+        },
+        Case {
+            name: "wrong principal type",
+            input: json!({"principal":{"type":"human","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}),
+            expected: "INVALID",
+        },
+        Case {
+            name: "unexpected top-level field",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo","is_admin":true}),
+            expected: "INVALID",
+        },
+        Case {
+            name: "missing tenant",
+            input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"}}),
+            expected: "INVALID",
+        },
     ]
 }
 
 fn field<'a>(value: &'a Value, path: &[&str]) -> Result<&'a str> {
     let mut current = value;
     for key in path {
-        current = current.get(*key).with_context(|| format!("missing field {}", path.join(".")))?;
+        current = current
+            .get(*key)
+            .with_context(|| format!("missing field {}", path.join(".")))?;
     }
-    current.as_str().with_context(|| format!("field {} must be a string", path.join(".")))
+    current
+        .as_str()
+        .with_context(|| format!("field {} must be a string", path.join(".")))
 }
 
 fn validate_input(validator: &Validator, input: &Value) -> bool {
@@ -62,20 +126,13 @@ fn opa_outcome(assignments: Value) -> Result<String> {
 }
 
 fn assert_cedar_rejects_malformed_schema_data(schema: &Schema) -> Result<()> {
-    let action: cedar_policy::EntityUid =
-        r#"Action::"calendar.event.create""#.parse()?;
+    let action: cedar_policy::EntityUid = r#"Action::"calendar.event.create""#.parse()?;
 
     let malformed_context = Context::from_json_value(json!({"tenant": 42}), None)?;
-    let principal: cedar_policy::EntityUid =
-        r#"Agent::"malformed-context-agent""#.parse()?;
+    let principal: cedar_policy::EntityUid = r#"Agent::"malformed-context-agent""#.parse()?;
     let resource: cedar_policy::EntityUid = r#"Calendar::"team-calendar""#.parse()?;
-    let malformed_request = Request::new(
-        principal,
-        action,
-        resource,
-        malformed_context,
-        Some(schema),
-    );
+    let malformed_request =
+        Request::new(principal, action, resource, malformed_context, Some(schema));
     anyhow::ensure!(
         malformed_request.is_err(),
         "Cedar accepted a request whose tenant context has the wrong type"
@@ -145,8 +202,8 @@ impl OpaEvaluator {
     async fn load(wasm_path: &str) -> Result<Self> {
         let config = wasmtime::Config::new();
         let engine = wasmtime::Engine::new(&config)?;
-        let wasm = fs::read(wasm_path)
-            .with_context(|| format!("read OPA Wasm module at {wasm_path}"))?;
+        let wasm =
+            fs::read(wasm_path).with_context(|| format!("read OPA Wasm module at {wasm_path}"))?;
         let module = wasmtime::Module::new(&engine, wasm)?;
         let mut store = wasmtime::Store::new(&engine, ());
         let runtime = Runtime::new(&mut store, &module).await?;
@@ -260,10 +317,7 @@ async fn run_benchmark(
         iterations >= 1_000,
         "benchmark iterations must be at least 1000"
     );
-    anyhow::ensure!(
-        repetitions >= 3,
-        "benchmark repetitions must be at least 3"
-    );
+    anyhow::ensure!(repetitions >= 3, "benchmark repetitions must be at least 3");
 
     let all_cases = cases();
     let valid_cases: Vec<&Case> = all_cases
@@ -289,7 +343,11 @@ async fn run_benchmark(
     // Warm both engines before recording any samples.
     for case in &valid_cases {
         for _ in 0..1_000 {
-            std::hint::black_box(cedar_policy_decision(cedar_policy, cedar_schema, &case.input)?);
+            std::hint::black_box(cedar_policy_decision(
+                cedar_policy,
+                cedar_schema,
+                &case.input,
+            )?);
             std::hint::black_box(opa.policy_decision(&case.input).await?);
             let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
             std::hint::black_box(opa.decision(validator, &case.input).await?);
@@ -366,12 +424,7 @@ async fn run_benchmark(
 
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        let _ = cedar_decision(
-                            cedar_policy,
-                            cedar_schema,
-                            validator,
-                            &case.input,
-                        )?;
+                        let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
                     }
                     cedar_samples.push(start.elapsed().as_nanos());
                 }
@@ -434,8 +487,8 @@ async fn run_benchmark(
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let policy_source = fs::read_to_string("policies/agentguardrail.cedar")
-        .context("read Cedar policy file")?;
+    let policy_source =
+        fs::read_to_string("policies/agentguardrail.cedar").context("read Cedar policy file")?;
     let cedar_policy: PolicySet = policy_source.parse().context("parse Cedar policy")?;
     let cedar_schema = Schema::from_json_file(
         fs::File::open("schemas/cedar-schema.json").context("open Cedar schema")?,
@@ -503,7 +556,8 @@ async fn main() -> Result<()> {
             &mut opa,
             iterations,
             repetitions,
-        ).await?;
+        )
+        .await?;
     }
     Ok(())
 }
