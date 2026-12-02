@@ -25,14 +25,19 @@ function loadNativeEngine() {
   const key = getPlatformKey();
   const packageName = PLATFORM_PACKAGES[key];
   if (!packageName) {
-    const error = new Error(`AgentGuardrail Rust engine does not provide a native binary for ${process.platform}/${process.arch} (${key}). Supported targets: Linux x64 GNU, macOS x64/arm64, and Windows x64 MSVC.`);
+    const error = new Error(
+      `AgentGuardrail Rust engine does not provide a native binary for ${process.platform}/${process.arch} (${key}). Supported targets: Linux x64 GNU, macOS x64/arm64, and Windows x64 MSVC.`,
+    );
     error.code = 'NATIVE_ENGINE_UNAVAILABLE';
     throw error;
   }
   try {
     return requireFromHere(packageName);
   } catch (cause) {
-    const error = new Error(`AgentGuardrail native package ${packageName} is missing or failed to load. Reinstall @agent-guardrail/core with optional dependencies enabled. Platform: ${key}.`, { cause });
+    const error = new Error(
+      `AgentGuardrail native package ${packageName} is missing or failed to load. Reinstall @agent-guardrail/core with optional dependencies enabled. Platform: ${key}.`,
+      { cause },
+    );
     error.code = 'NATIVE_ENGINE_UNAVAILABLE';
     throw error;
   }
