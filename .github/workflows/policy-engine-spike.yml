@@ -81,9 +81,29 @@ jobs:
           tar -xzf build/agentguardrail.tar.gz -C build
           test -s build/policy.wasm
 
+      - name: Generate deterministic scale workloads
+        working-directory: experiments/policy-engine-comparison
+        run: python3 scripts/generate_scale_workloads.py --output-dir build/scale-workloads
+
+      - name: Validate and compile scale Rego workloads
+        working-directory: experiments/policy-engine-comparison
+        shell: bash
+        run: |
+          for size in 10 100 1000; do
+            workload="build/scale-workloads/$size"
+            opa check --strict "$workload/policy.rego"
+            opa build -t wasm -e agentguardrail/authz/decision -o "$workload/bundle.tar.gz" "$workload/policy.rego"
+            tar -xzf "$workload/bundle.tar.gz" -C "$workload"
+            test -s "$workload/policy.wasm"
+          done
+
       - name: Compare Cedar and OPA-Wasm decisions
         working-directory: experiments/policy-engine-comparison
         run: cargo run --release -- build/policy.wasm
+
+      - name: Verify scaled Cedar and OPA-Wasm decisions
+        working-directory: experiments/policy-engine-comparison
+        run: cargo run --release -- build/policy.wasm --scale-check --scale-dir build/scale-workloads
 
       - name: Run opt-in warm benchmark
         if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
