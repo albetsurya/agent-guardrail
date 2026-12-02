@@ -203,15 +203,19 @@ fn summarize_batch_samples(samples_ns: &[u128], operations_per_sample: usize) ->
     let mean = if count == 0 {
         0.0
     } else {
-        sorted.iter().map(|v| *v as f64).sum::<f64>() / count as f64
+        sorted.iter().map(|value| *value as f64).sum::<f64>() / count as f64
     };
     let variance = if count == 0 {
         0.0
     } else {
-        sorted.iter().map(|v| {
-            let delta = *v as f64 - mean;
-            delta * delta
-        }).sum::<f64>() / count as f64
+        sorted
+            .iter()
+            .map(|value| {
+                let delta = *value as f64 - mean;
+                delta * delta
+            })
+            .sum::<f64>()
+            / count as f64
     };
     let total_ns: u128 = samples_ns.iter().sum();
     let total_operations = count * operations_per_sample;
@@ -225,7 +229,9 @@ fn summarize_batch_samples(samples_ns: &[u128], operations_per_sample: usize) ->
         "mean_batch_ns": mean,
         "stddev_batch_ns": variance.sqrt(),
         "mean_ns_per_operation": mean / operations_per_sample as f64,
-        "operations_per_second": if total_ns == 0 { 0.0 } else {
+        "operations_per_second": if total_ns == 0 {
+            0.0
+        } else {
             (total_operations as f64) * 1_000_000_000.0 / total_ns as f64
         },
         "raw_batch_samples_ns": samples_ns
@@ -240,11 +246,18 @@ async fn run_benchmark(
     iterations: usize,
     repetitions: usize,
 ) -> Result<()> {
-    anyhow::ensure!(iterations >= 1_000, "benchmark iterations must be at least 1000");
-    anyhow::ensure!(repetitions >= 3, "benchmark repetitions must be at least 3");
+    anyhow::ensure!(
+        iterations >= 1_000,
+        "benchmark iterations must be at least 1000"
+    );
+    anyhow::ensure!(
+        repetitions >= 3,
+        "benchmark repetitions must be at least 3"
+    );
 
     let all_cases = cases();
-    let valid_cases: Vec<&Case> = all_cases.iter()
+    let valid_cases: Vec<&Case> = all_cases
+        .iter()
         .filter(|case| validate_input(validator, &case.input))
         .collect();
 
@@ -255,7 +268,10 @@ async fn run_benchmark(
         anyhow::ensure!(
             cedar == case.expected && opa_result == case.expected && cedar == opa_result,
             "correctness gate failed for {}: expected {}, Cedar {}, OPA {}",
-            case.name, case.expected, cedar, opa_result
+            case.name,
+            case.expected,
+            cedar,
+            opa_result
         );
     }
     opa.assert_undefined_is_not_a_decision().await?;
@@ -275,12 +291,16 @@ async fn run_benchmark(
 
         if validate_input(validator, &case.input) {
             for repetition in 0..repetitions {
-                // Each recorded sample is the mean latency of a batch, not a
-                // per-request tail-latency observation. Alternate engine order.
+                // Samples are batch durations, not per-request tail-latency observations.
                 if repetition % 2 == 0 {
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
+                        let _ = cedar_decision(
+                            cedar_policy,
+                            cedar_schema,
+                            validator,
+                            &case.input,
+                        )?;
                     }
                     cedar_samples.push(start.elapsed().as_nanos());
 
@@ -298,19 +318,27 @@ async fn run_benchmark(
 
                     let start = std::time::Instant::now();
                     for _ in 0..iterations {
-                        let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
+                        let _ = cedar_decision(
+                            cedar_policy,
+                            cedar_schema,
+                            validator,
+                            &case.input,
+                        )?;
                     }
                     cedar_samples.push(start.elapsed().as_nanos());
                 }
             }
         }
 
-        results.insert(case.name.to_owned(), json!({
-            "expected": case.expected,
-            "request_valid": validate_input(validator, &case.input),
-            "cedar": summarize_batch_samples(&cedar_samples, iterations),
-            "opa_wasm": summarize_batch_samples(&opa_samples, iterations)
-        }));
+        results.insert(
+            case.name.to_owned(),
+            json!({
+                "expected": case.expected,
+                "request_valid": validate_input(validator, &case.input),
+                "cedar": summarize_batch_samples(&cedar_samples, iterations),
+                "opa_wasm": summarize_batch_samples(&opa_samples, iterations)
+            }),
+        );
     }
 
     let output = json!({
@@ -325,15 +353,22 @@ async fn run_benchmark(
         "environment": {
             "os": std::env::consts::OS,
             "arch": std::env::consts::ARCH,
-            "available_parallelism": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+            "available_parallelism": std::thread::available_parallelism()
+                .map(|count| count.get())
+                .unwrap_or(1)
         },
         "results": results
     });
 
     fs::create_dir_all("build")?;
-    fs::write("build/benchmark-results.json", serde_json::to_vec_pretty(&output)?)?;
+    fs::write(
+        "build/benchmark-results.json",
+        serde_json::to_vec_pretty(&output)?,
+    )?;
     println!("Benchmark results written to build/benchmark-results.json");
-    println!("Note: this fixture benchmark reports batch-mean latency only; it does not provide per-request p95/p99 or cold-start measurements.");
+    println!(
+        "Note: this fixture benchmark reports batch-mean latency only; it does not provide per-request p95/p99 or cold-start measurements."
+    );
     Ok(())
 }
 
@@ -358,7 +393,8 @@ async fn main() -> Result<()> {
     assert_cedar_rejects_malformed_schema_data(&cedar_schema)?;
 
     let args: Vec<String> = env::args().skip(1).collect();
-    let wasm_path = args.iter()
+    let wasm_path = args
+        .iter()
         .find(|arg| !arg.starts_with("--"))
         .cloned()
         .unwrap_or_else(|| "build/policy.wasm".to_owned());
@@ -386,12 +422,16 @@ async fn main() -> Result<()> {
     println!("All {} comparison cases passed.", cases().len());
 
     if args.iter().any(|arg| arg == "--benchmark") {
-        let iterations = args.iter().position(|arg| arg == "--iterations")
+        let iterations = args
+            .iter()
+            .position(|arg| arg == "--iterations")
             .and_then(|index| args.get(index + 1))
             .map(|value| value.parse::<usize>())
             .transpose()?
             .unwrap_or(100_000);
-        let repetitions = args.iter().position(|arg| arg == "--repetitions")
+        let repetitions = args
+            .iter()
+            .position(|arg| arg == "--repetitions")
             .and_then(|index| args.get(index + 1))
             .map(|value| value.parse::<usize>())
             .transpose()?
