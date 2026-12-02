@@ -252,6 +252,61 @@ describe('Phase 1 Domain Core & Hardening', () => {
     });
   });
 
+  it('serializes concurrent approval attempts and prevents proposal replay', async () => {
+    const baseline = await store.saveScope(['Authentication'], ['Payments']);
+    await store.approveScope(baseline.version);
+    const proposal = await store.proposeScopeChange(
+      'Add reporting',
+      'Concurrent approval regression',
+      'Adds reporting capability',
+      ['Reporting dashboard'],
+    );
+
+    const outcomes = await Promise.allSettled([
+      store.decideScopeChange(proposal.id, 'approved', 'First approval', proposal.revision),
+      store.decideScopeChange(proposal.id, 'approved', 'Replayed approval', proposal.revision),
+    ]);
+
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.filter((outcome) => outcome.status === 'rejected')).toHaveLength(1);
+    expect(await store.scope()).toMatchObject({
+      status: 'approved',
+      in_scope: ['Authentication', 'Reporting dashboard'],
+      version: baseline.version + 2,
+    });
+    await expect(
+      store.decideScopeChange(proposal.id, 'approved', 'Replay after completion', proposal.revision + 1),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
+
+  it('binds idempotency keys to canonical request parameters', async () => {
+    let executions = 0;
+    const request = { title: 'Create milestone', options: { risk: 'low', order: 1 } };
+    const first = await store.withIdempotency('adversarial_test', 'replay-key', request, async () => {
+      executions += 1;
+      return { id: 'MIL-REPLAY', accepted: true };
+    });
+    const exactRetry = await store.withIdempotency(
+      'adversarial_test',
+      'replay-key',
+      { options: { order: 1, risk: 'low' }, title: 'Create milestone' },
+      async () => {
+        executions += 1;
+        return { id: 'MUST-NOT-RUN', accepted: true };
+      },
+    );
+
+    expect(exactRetry).toEqual(first);
+    expect(executions).toBe(1);
+    await expect(
+      store.withIdempotency('adversarial_test', 'replay-key', { ...request, title: 'Different operation' }, async () => {
+        executions += 1;
+        return { id: 'MUST-NOT-RUN', accepted: true };
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(executions).toBe(1);
+  });
+
   it('enforces optimistic revision checks across mutable entities', async () => {
     const b1 = await store.saveBrief({ outcome: 'Goal', target_user: 'Builders', problem: 'Drift' });
     await store.saveBrief({ outcome: 'Goal v2' }, b1.revision);
