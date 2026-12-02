@@ -27,9 +27,13 @@ const PUBLISHABLE_PACKAGES = [
   {
     dir: 'packages/cli',
     expectedFiles: [
-      'package/dist/index.js', 'package/dist/commands.js', 'package/dist/skills.js',
-      'package/hooks/guardrail-hook.mjs', 'package/skills-lib.mjs',
-      'package/skills/project-kickoff/SKILL.md', 'package/skills/anti-slop-code/SKILL.md',
+      'package/dist/index.js',
+      'package/dist/commands.js',
+      'package/dist/skills.js',
+      'package/hooks/guardrail-hook.mjs',
+      'package/skills-lib.mjs',
+      'package/skills/project-kickoff/SKILL.md',
+      'package/skills/anti-slop-code/SKILL.md',
     ],
     expectedBins: ['agent-guard'],
   },
@@ -77,21 +81,33 @@ try {
     assert(Array.isArray(pkgJson.files), `${name} must declare an explicit files allowlist`);
     if (item.expectedBins) {
       const actualBins = Object.keys(pkgJson.bin ?? {});
-      assert(actualBins.length === item.expectedBins.length && item.expectedBins.every((bin) => actualBins.includes(bin)),
-        `${name} bin keys mismatch: expected [${item.expectedBins.join(', ')}], got [${actualBins.join(', ')}]`);
+      assert(
+        actualBins.length === item.expectedBins.length && item.expectedBins.every((bin) => actualBins.includes(bin)),
+        `${name} bin keys mismatch: expected [${item.expectedBins.join(', ')}], got [${actualBins.join(', ')}]`,
+      );
     }
 
     const packOut = execFileSync('pnpm', ['pack', '--pack-destination', destDir], {
-      cwd: pkgDir, encoding: 'utf8', shell: process.platform === 'win32',
+      cwd: pkgDir,
+      encoding: 'utf8',
+      shell: process.platform === 'win32',
     });
-    const tgzName = packOut.trim().split(/\r?\n/).map((line) => line.trim()).find((line) => line.endsWith('.tgz'));
+    const tgzName = packOut
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line.endsWith('.tgz'));
     assert(tgzName, `pnpm pack did not produce a .tgz filename for ${name}`);
     const tgzPath = resolve(destDir, basename(tgzName));
     const tarList = execFileSync('tar', ['-tzf', basename(tgzPath)], {
-      cwd: dirname(tgzPath), encoding: 'utf8',
-    }).trim().split(/\r?\n/);
+      cwd: dirname(tgzPath),
+      encoding: 'utf8',
+    })
+      .trim()
+      .split(/\r?\n/);
 
-    for (const expected of item.expectedFiles) assert(tarList.includes(expected), `${name} tarball missing ${expected}`);
+    for (const expected of item.expectedFiles)
+      assert(tarList.includes(expected), `${name} tarball missing ${expected}`);
     assert(!tarList.some((entry) => entry.includes('.tsbuildinfo')), `${name} tarball leaks .tsbuildinfo`);
     assert(!tarList.some((entry) => entry.includes('/tests/')), `${name} tarball leaks tests/`);
     assert(!tarList.some((entry) => entry.includes('.env')), `${name} tarball leaks .env`);
