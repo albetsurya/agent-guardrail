@@ -9,7 +9,6 @@ vi.mock('../src/approval.js', () => ({
 }));
 
 import {
-  ApprovalRequiredError,
   CorruptStateError,
   DependencyCycleError,
   GuardrailError,
