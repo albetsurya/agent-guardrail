@@ -51,3 +51,10 @@ else := {
   "outcome": "DENY",
   "reason_code": "policy.default_deny",
 }
+
+# Deliberately undefined when input does not contain expose=true.
+# The Rust harness verifies that this is surfaced as an error/non-decision,
+# never silently converted into DENY.
+undefined_probe := true if {
+  input.expose == true
+}
