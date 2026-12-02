@@ -85,3 +85,26 @@ This validates only the current synthetic correctness corpus. It does not select
 or OPA-Wasm, establish production performance, authenticate delegation, or prove
 Gateway enforcement. The next evidence gate is a reproducible benchmark using a
 larger, versioned workload corpus; no benchmark results exist yet.
+
+## Warm benchmark runner
+
+After the correctness run, execute the opt-in warm benchmark from this directory:
+
+```sh
+cargo run --release -- build/policy.wasm --benchmark \
+  --iterations 100000 --repetitions 10
+```
+
+The runner rechecks the complete correctness corpus before timing, warms each valid
+case, reuses the initialized Cedar and OPA-Wasm instances, and alternates engine order
+between repetitions. It writes raw batch-duration samples and summary statistics to
+`build/benchmark-results.json`.
+
+**Interpretation limits:** this first harness measures end-to-end adapter calls for
+each valid fixture, including shared JSON Schema validation. It does not yet isolate
+schema-validation cost from policy-only cost, measure cold initialization, generate
+large policy/entity workloads, or produce per-request latency distributions. Its
+p50/p95/p99 values describe the distribution of batch durations, not individual
+request latency. Invalid request fixtures are rechecked by the correctness gate but
+are not benchmarked as policy evaluations. Results are diagnostic only and must not
+be presented as production capacity claims or used alone to select an engine.
