@@ -216,6 +216,60 @@ mod tests {
     }
 
     #[test]
+    fn rejects_blank_proposal_identifier() {
+        let mut input = request();
+        input.proposal = Some(ProposalContext {
+            proposal_id: "  ".to_owned(),
+            proposal_revision: 1,
+            status: ProposalStatus::PendingApproval,
+        });
+        assert_eq!(
+            validate_request(&input),
+            Err(DomainValidationError::IdentifierEmpty)
+        );
+    }
+
+    #[test]
+    fn rejects_oversized_proposal_identifier() {
+        let mut input = request();
+        input.proposal = Some(ProposalContext {
+            proposal_id: "x".repeat(MAX_IDENTIFIER_BYTES + 1),
+            proposal_revision: 1,
+            status: ProposalStatus::PendingApproval,
+        });
+        assert_eq!(
+            validate_request(&input),
+            Err(DomainValidationError::IdentifierTooLarge)
+        );
+    }
+
+    #[test]
+    fn rejects_zero_approval_revision() {
+        let mut input = request();
+        input.approval = Some(ApprovalAttestation {
+            decision: ApprovalDecision::Approved,
+            source: ApprovalSource::InteractiveCli,
+            proposal_id: "SCOPE-1234".to_owned(),
+            proposal_revision: 0,
+            scope_version: 3,
+        });
+        assert_eq!(
+            validate_request(&input),
+            Err(DomainValidationError::ZeroRevision)
+        );
+    }
+
+    #[test]
+    fn rejects_zero_scope_version() {
+        let mut input = request();
+        input.scope_version = 0;
+        assert_eq!(
+            validate_request(&input),
+            Err(DomainValidationError::ZeroRevision)
+        );
+    }
+
+    #[test]
     fn approval_context_is_explicit_and_versioned() {
         let mut input = request();
         input.proposal = Some(ProposalContext {
