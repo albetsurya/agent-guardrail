@@ -29,4 +29,4 @@ cargo fmt --manifest-path rust/Cargo.toml --all -- --check
 cargo test --manifest-path rust/Cargo.toml --workspace
 ```
 
-These commands are documented here but have not been run as part of this repository change. Do not treat M1 as verified until the Rust toolchain and CI checks have actually completed.
+The CI workflow runs formatting, Clippy, and tests on Ubuntu, macOS, and Windows. M1 domain foundation verification passed in [GitHub Actions run #163](https://github.com/albetsurya/agent-guardrail/actions/runs/46781920164) at commit `8639ccf`. The crate's 12 unit tests passed, along with the repository's TypeScript lint, typecheck, test, and build steps. Release packaging verification runs on Ubuntu in this workflow.
