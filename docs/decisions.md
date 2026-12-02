@@ -66,3 +66,9 @@ Keep `agent-guard` as the sole user-facing CLI. Add a policy-oriented command gr
 
 Keep `packages/core`, `packages/cli`, and `packages/mcp-server` intact. Add a Cargo workspace under `rust/` and a Node package under `packages/native/`. The pnpm workspace remains responsible for JavaScript packages; Cargo manages Rust crates independently. The canonical project state remains JSON/Markdown under `.agentguardrail/`.
 
+
+## ADR-0012 — Approval attestation trust boundary
+
+**Status:** Proposed; implementation not authorized
+
+Keep approval authenticity, expiry, revocation, replay prevention, and atomic consumption in a trusted, stateful TypeScript Core boundary. Caller-supplied booleans and self-asserted source fields are never proof of human approval. The Rust evaluator remains pure and accepts only consistency context today; any future validated claims must be constructed by the trusted boundary. See [Approval Attestation Trust Boundary](adr-0012-approval-attestation-trust-boundary.md).
