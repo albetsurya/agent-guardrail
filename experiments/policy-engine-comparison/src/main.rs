@@ -107,7 +107,14 @@ fn cedar_decision(
     if !validate_input(validator, input) {
         return Ok("INVALID");
     }
+    cedar_policy_decision(policy, schema, input)
+}
 
+fn cedar_policy_decision(
+    policy: &PolicySet,
+    schema: &Schema,
+    input: &Value,
+) -> Result<&'static str> {
     let principal = format!(r#"Agent::"{}""#, field(input, &["principal", "id"])?).parse()?;
     let action: cedar_policy::EntityUid =
         format!(r#"Action::"{}""#, field(input, &["action", "id"])?).parse()?;
@@ -153,7 +160,10 @@ impl OpaEvaluator {
         if !validate_input(validator, input) {
             return Ok("INVALID".to_owned());
         }
+        self.policy_decision(input).await
+    }
 
+    async fn policy_decision(&mut self, input: &Value) -> Result<String> {
         let assignments: Value = self
             .policy
             .evaluate(&mut self.store, "agentguardrail/authz/decision", input)
