@@ -33,7 +33,10 @@ await copyFile(platformLibrary, path.join(outputDir, 'agent_guardrail_native.nod
 try {
   await mkdir(coreNativeDir, { recursive: true });
   await copyFile(path.join(outputDir, 'index.js'), path.join(coreNativeDir, 'index.js'));
-  await copyFile(path.join(outputDir, 'agent_guardrail_native.node'), path.join(coreNativeDir, 'agent_guardrail_native.node'));
+  await copyFile(
+    path.join(outputDir, 'agent_guardrail_native.node'),
+    path.join(coreNativeDir, 'agent_guardrail_native.node'),
+  );
 } catch (error) {
   if (error?.code !== 'ENOENT') throw error;
 }
