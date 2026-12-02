@@ -67,3 +67,6 @@ jobs:
 
       - name: Smoke test NAPI native module
         run: pnpm native:smoke
+
+      - name: Verify release readiness & native package tarballs
+        run: pnpm verify:release
