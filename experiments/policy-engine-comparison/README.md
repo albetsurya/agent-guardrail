@@ -24,11 +24,12 @@ cargo run --release -- build/policy.wasm
 
 OPA bundles normally place the Wasm module at `policy.wasm`; if the installed OPA version extracts it under a different path, pass that path as the first argument to the binary.
 
-The runner evaluates the same four cases in both engines:
+The runner evaluates the same five cases in both engines:
 1. registered agent and target resource -> ALLOW;
 2. unknown agent -> DENY;
 3. agent matching both a permit and an explicit forbid -> DENY;
-4. wrong target resource -> DENY.
+4. wrong target resource -> DENY;
+5. wrong action -> DENY.
 
 The process exits non-zero if either engine disagrees with the expected outcome or with the other engine.
 
@@ -37,6 +38,7 @@ The process exits non-zero if either engine disagrees with the expected outcome 
 It can compare:
 - basic policy expressiveness for principal/action/resource;
 - default-deny and explicit-deny-overrides-permit behavior;
+- action and resource matching;
 - Rust embedding and developer ergonomics;
 - coarse end-to-end evaluation latency in a later benchmark harness.
 
@@ -47,7 +49,7 @@ It cannot yet establish:
 - policy update, signing, rollback, or revocation behavior;
 - approval transaction security or exactly-once execution.
 
-The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all four cases. This avoids repeating module initialization for every decision, but the current harness is still **not a valid performance benchmark**. A later benchmark must separate cold-start from warm evaluation, use repeated samples, and measure memory and binary size.
+The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all five cases. This avoids repeating module initialization for every decision, but the current harness is still **not a valid performance benchmark**. A later benchmark must separate cold-start from warm evaluation, use repeated samples, and measure memory and binary size.
 
 ## Security and interpretation notes
 
