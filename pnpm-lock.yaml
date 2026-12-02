@@ -42,9 +42,6 @@ importers:
 
   packages/core:
     dependencies:
-      '@agent-guardrail/native':
-        specifier: workspace:*
-        version: link:../native
       zod:
         specifier: ^4.0.0
         version: 4.6.7
