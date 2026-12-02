@@ -40,7 +40,7 @@ fn validate_input(validator: &Validator, input: &Value) -> bool {
 fn cedar_decision(
     policy: &PolicySet,
     schema: &Schema,
-    validator: &JSONSchema,
+    validator: &Validator,
     input: &Value,
 ) -> Result<&'static str> {
     if !validate_input(validator, input) {
@@ -82,7 +82,7 @@ impl OpaEvaluator {
         Ok(Self { store, policy })
     }
 
-    async fn decision(&mut self, validator: &JSONSchema, input: &Value) -> Result<String> {
+    async fn decision(&mut self, validator: &Validator, input: &Value) -> Result<String> {
         if !validate_input(validator, input) {
             return Ok("INVALID".to_owned());
         }
