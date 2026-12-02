@@ -515,13 +515,25 @@ async fn run_scale_check(
         let cases = corpus
             .as_array()
             .context("scale request corpus must be a JSON array")?;
-        anyhow::ensure!(cases.len() == 7, "scale workload {size} must contain exactly seven cases");
+        anyhow::ensure!(
+            cases.len() == 7,
+            "scale workload {size} must contain exactly seven cases"
+        );
 
         for case in cases {
-            let name = case.get("name").and_then(Value::as_str).context("scale case missing name")?;
-            let expected = case.get("expected").and_then(Value::as_str).context("scale case missing expected outcome")?;
+            let name = case
+                .get("name")
+                .and_then(Value::as_str)
+                .context("scale case missing name")?;
+            let expected = case
+                .get("expected")
+                .and_then(Value::as_str)
+                .context("scale case missing expected outcome")?;
             let input = case.get("input").context("scale case missing input")?;
-            anyhow::ensure!(validate_input(validator, input), "scale case {name} at size {size} failed JSON Schema validation");
+            anyhow::ensure!(
+                validate_input(validator, input),
+                "scale case {name} at size {size} failed JSON Schema validation"
+            );
             let cedar = cedar_policy_decision(&cedar_policy, cedar_schema, input)?;
             let opa_result = opa.policy_decision(input).await?;
             anyhow::ensure!(
@@ -529,7 +541,10 @@ async fn run_scale_check(
                 "scale correctness failed (size={size}, case={name}): expected {expected}, Cedar {cedar}, OPA {opa_result}"
             );
         }
-        println!("Scale correctness passed: {size} independent permits, {} cases.", cases.len());
+        println!(
+            "Scale correctness passed: {size} independent permits, {} cases.",
+            cases.len()
+        );
     }
     Ok(())
 }
