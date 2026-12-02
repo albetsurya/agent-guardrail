@@ -40,7 +40,7 @@ describe('Core approval boundary', () => {
     expect((await store.scope()).status).toBe('draft');
     expect((await store.listProposals())[0]?.status).toBe('pending_approval');
 
-    const scopeRaw = await readFile(path.join(root, '.agent-guardrail', 'scope.json'), 'utf8');
+    const scopeRaw = await readFile(path.join(store.stateRoot, 'scope.json'), 'utf8');
     expect(JSON.parse(scopeRaw).in_scope).toEqual(['Core guardrails']);
   });
 });
