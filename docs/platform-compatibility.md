@@ -39,9 +39,9 @@ The Rust/NAPI addon is currently validated in the repository CI on Ubuntu and Wi
 
 | Runtime target | Native package | Status in Step 7 |
 |---|---|---|
-| Linux x64 GNU/glibc | `@agent-guardrail/native-linux-x64-gnu` | Built and smoke-tested by Ubuntu CI |
-| macOS x64 | `@agent-guardrail/native-darwin-x64` | Built and smoke-tested by Intel macOS CI |
-| macOS arm64 | `@agent-guardrail/native-darwin-arm64` | Built and smoke-tested by Apple Silicon macOS CI |
-| Windows x64 MSVC | `@agent-guardrail/native-win32-x64-msvc` | Built and smoke-tested by Windows CI |
+| Linux x64 GNU/glibc | `@agent-guardrail/native-linux-x64-gnu` | Pending Linux x64 GNU CI validation |
+| macOS x64 | `@agent-guardrail/native-darwin-x64` | Pending macOS x64 CI validation |
+| macOS arm64 | `@agent-guardrail/native-darwin-arm64` | Pending macOS arm64 CI validation |
+| Windows x64 MSVC | `@agent-guardrail/native-win32-x64-msvc` | Pending Windows x64 CI validation |
 
 The public selector package `@agent-guardrail/native` uses optional dependencies and selects the matching binary at runtime. Linux musl, Linux ARM64, Windows ARM64, and other targets are explicitly unsupported. A missing optional dependency fails closed; there is no TypeScript policy fallback. CI success is required before treating a target as validated.
