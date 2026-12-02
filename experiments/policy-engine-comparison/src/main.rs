@@ -289,6 +289,8 @@ async fn run_benchmark(
     // Warm both engines before recording any samples.
     for case in &valid_cases {
         for _ in 0..1_000 {
+            let _ = cedar_policy_decision(cedar_policy, cedar_schema, &case.input)?;
+            let _ = opa.policy_decision(&case.input).await?;
             let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
             let _ = opa.decision(validator, &case.input).await?;
         }
@@ -298,8 +300,30 @@ async fn run_benchmark(
     for case in &all_cases {
         let mut cedar_samples = Vec::new();
         let mut opa_samples = Vec::new();
+        let mut cedar_policy_samples = Vec::new();
+        let mut opa_policy_samples = Vec::new();
+        let mut schema_validation_samples = Vec::new();
 
         if validate_input(validator, &case.input) {
+            for _ in 0..repetitions {
+                let start = std::time::Instant::now();
+                for _ in 0..iterations {
+                    let _ = validator.is_valid(&case.input);
+                }
+                schema_validation_samples.push(start.elapsed().as_nanos());
+
+                let start = std::time::Instant::now();
+                for _ in 0..iterations {
+                    let _ = cedar_policy_decision(cedar_policy, cedar_schema, &case.input)?;
+                }
+                cedar_policy_samples.push(start.elapsed().as_nanos());
+
+                let start = std::time::Instant::now();
+                for _ in 0..iterations {
+                    let _ = opa.policy_decision(&case.input).await?;
+                }
+                opa_policy_samples.push(start.elapsed().as_nanos());
+            }
             for repetition in 0..repetitions {
                 // Samples are batch durations, not per-request tail-latency observations.
                 if repetition % 2 == 0 {
@@ -345,8 +369,20 @@ async fn run_benchmark(
             json!({
                 "expected": case.expected,
                 "request_valid": validate_input(validator, &case.input),
-                "cedar": summarize_batch_samples(&cedar_samples, iterations),
-                "opa_wasm": summarize_batch_samples(&opa_samples, iterations)
+                "schema_validation_only": summarize_batch_samples(
+                    &schema_validation_samples,
+                    iterations
+                ),
+                "cedar_policy_only": summarize_batch_samples(
+                    &cedar_policy_samples,
+                    iterations
+                ),
+                "opa_wasm_policy_only": summarize_batch_samples(
+                    &opa_policy_samples,
+                    iterations
+                ),
+                "cedar_end_to_end": summarize_batch_samples(&cedar_samples, iterations),
+                "opa_wasm_end_to_end": summarize_batch_samples(&opa_samples, iterations)
             }),
         );
     }
