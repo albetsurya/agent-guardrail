@@ -1,6 +1,6 @@
 # Policy Engine Benchmark Protocol
 
-**Status:** Protocol proposed; an initial opt-in warm benchmark harness is implemented. No benchmark results have been collected.  
+**Status:** Initial opt-in warm benchmark completed (Run #114); this protocol remains only partially implemented. See `BENCHMARK_RESULTS_RUN_114.md` for evidence and limitations.  
 **Applies to:** Cedar Rust authorizer vs OPA/Rego compiled to Wasm and embedded through `opa-wasm`.
 
 ## 1. Questions
@@ -38,7 +38,7 @@ Create versioned deterministic fixtures for:
 - larger policy set (e.g. 10, 100, 1,000 rules);
 - larger entity/context set where applicable.
 
-The current spike corpus is a correctness fixture, not a sufficient throughput workload. Expand it before publishing benchmark results. Each workload must include the same expected decision and a stable corpus hash.
+The current spike corpus is a correctness fixture, not a sufficient throughput workload. Run #114 timed only eight valid fixture cases. Expand it before treating results as representative or making an engine decision. Each workload must include the same expected decision and a stable corpus hash.
 
 ## 4. Measurements
 
