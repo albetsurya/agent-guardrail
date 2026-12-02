@@ -217,7 +217,6 @@ describe('Phase 1 Domain Core & Hardening', () => {
     await expect(
       store.updateAcceptanceCriterion(task.id, criterion.id, 'satisfied', task.revision + 5),
     ).rejects.toBeInstanceOf(RevisionConflictError);
-
   });
 
   it('preserves corrupt state and reports when its backup cannot be created', async () => {
