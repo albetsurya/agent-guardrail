@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/approval.js', () => ({
   requireCoreTerminalApproval: vi.fn().mockResolvedValue(undefined),
 }));
+
 import {
   ApprovalRequiredError,
   GuardrailError,
