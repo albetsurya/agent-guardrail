@@ -2,7 +2,11 @@ import { spawn } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/approval.js', () => ({
+  requireCoreTerminalApproval: vi.fn().mockResolvedValue(undefined),
+}));
 import {
   CorruptStateError,
   DependencyCycleError,
@@ -193,6 +197,13 @@ describe('Phase 1 Domain Core & Hardening', () => {
 
     const s1 = await store.saveScope(['Auth'], ['Payments']);
     await expect(store.saveScope(['Auth v2'], [], [], s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
+    await expect(store.approveBrief(b1.revision)).rejects.toBeInstanceOf(RevisionConflictError);
+    await expect(store.approveScope(s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
+
+    const proposal = await store.proposeScopeChange('Add payments', 'Requested change');
+    await expect(
+      store.decideScopeChange(proposal.id, 'rejected', 'Nope', proposal.revision + 5),
+    ).rejects.toBeInstanceOf(RevisionConflictError);
 
     const m = await store.createMilestone({ title: 'M1', outcome: 'Ship' });
     await expect(store.updateMilestoneStatus(m.id, 'active', m.revision + 1)).rejects.toBeInstanceOf(
