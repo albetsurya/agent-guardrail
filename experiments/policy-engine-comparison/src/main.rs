@@ -821,6 +821,14 @@ async fn main() -> Result<()> {
         run_scale_check(scale_dir, &cedar_schema, &validator).await?;
     }
 
+    let repetitions = args
+        .iter()
+        .position(|arg| arg == "--repetitions")
+        .and_then(|index| args.get(index + 1))
+        .map(|value| value.parse::<usize>())
+        .transpose()?
+        .unwrap_or(10);
+
     if args.iter().any(|arg| arg == "--benchmark") {
         let iterations = args
             .iter()
@@ -829,13 +837,6 @@ async fn main() -> Result<()> {
             .map(|value| value.parse::<usize>())
             .transpose()?
             .unwrap_or(100_000);
-        let repetitions = args
-            .iter()
-            .position(|arg| arg == "--repetitions")
-            .and_then(|index| args.get(index + 1))
-            .map(|value| value.parse::<usize>())
-            .transpose()?
-            .unwrap_or(10);
         run_benchmark(
             &cedar_policy,
             &cedar_schema,
@@ -846,29 +847,30 @@ async fn main() -> Result<()> {
             &wasm_path,
         )
         .await?;
-        if args.iter().any(|arg| arg == "--scale-benchmark") {
-            let scale_dir = args
-                .iter()
-                .position(|arg| arg == "--scale-dir")
-                .and_then(|index| args.get(index + 1))
-                .map(String::as_str)
-                .unwrap_or("build/scale-workloads");
-            let scale_iterations = args
-                .iter()
-                .position(|arg| arg == "--scale-iterations")
-                .and_then(|index| args.get(index + 1))
-                .map(|value| value.parse::<usize>())
-                .transpose()?
-                .unwrap_or(10_000);
-            run_scale_benchmark(
-                scale_dir,
-                &cedar_schema,
-                &validator,
-                scale_iterations,
-                repetitions,
-            )
-            .await?;
-        }
+    }
+
+    if args.iter().any(|arg| arg == "--scale-benchmark") {
+        let scale_dir = args
+            .iter()
+            .position(|arg| arg == "--scale-dir")
+            .and_then(|index| args.get(index + 1))
+            .map(String::as_str)
+            .unwrap_or("build/scale-workloads");
+        let scale_iterations = args
+            .iter()
+            .position(|arg| arg == "--scale-iterations")
+            .and_then(|index| args.get(index + 1))
+            .map(|value| value.parse::<usize>())
+            .transpose()?
+            .unwrap_or(10_000);
+        run_scale_benchmark(
+            scale_dir,
+            &cedar_schema,
+            &validator,
+            scale_iterations,
+            repetitions,
+        )
+        .await?;
     }
     Ok(())
 }
