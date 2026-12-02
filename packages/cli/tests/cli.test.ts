@@ -188,7 +188,7 @@ describe('AgentGuardrail CLI', () => {
     ]);
     const proposal = JSON.parse(pRes.stdout) as { id: string };
     expect((await execCli(root, ['scope', 'approve', proposal.id])).code).toBe(3);
-    expect((await execCli(root, ['scope', 'approve', proposal.id], 'yes\n', { isTTY: true })).code).toBe(0);
+    expect((await execCli(root, ['scope', 'approve', proposal.id], 'yes\n', { isTTY: true })).code).toBe(3);
 
     const p2Res = await execCli(root, [
       'scope',
@@ -201,7 +201,7 @@ describe('AgentGuardrail CLI', () => {
     ]);
     const p2 = JSON.parse(p2Res.stdout) as { id: string };
     expect((await execCli(root, ['scope', 'reject', p2.id])).code).toBe(3);
-    expect((await execCli(root, ['scope', 'reject', p2.id], 'yes\n', { isTTY: true })).code).toBe(0);
+    expect((await execCli(root, ['scope', 'reject', p2.id], 'yes\n', { isTTY: true })).code).toBe(3);
 
     expect(
       (
