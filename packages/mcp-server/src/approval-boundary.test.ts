@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApprovalRequiredError } from '@agent-guardrail/core';
-import { rejectMcpHumanApproval } from './index.js';
+
+let rejectMcpHumanApproval: (action: string) => never;
+
+beforeAll(async () => {
+  vi.stubEnv('AGENT_GUARDRAIL_MCP_NO_AUTOSTART', '1');
+  ({ rejectMcpHumanApproval } = await import('./index.js'));
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('MCP human approval boundary', () => {
   it.each(['approve_brief', 'approve_scope', 'decide_change'])(
