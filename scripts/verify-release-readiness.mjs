@@ -106,6 +106,35 @@ try {
       .trim()
       .split(/\r?\n/);
 
+    const packedManifest = JSON.parse(
+      execFileSync('tar', ['-xOzf', basename(tgzPath), 'package/package.json'], {
+        cwd: dirname(tgzPath),
+        encoding: 'utf8',
+      }),
+    );
+    const packedDependencies = {
+      ...packedManifest.dependencies,
+      ...packedManifest.optionalDependencies,
+    };
+    for (const [dependency, version] of Object.entries(packedDependencies)) {
+      assert(
+        typeof version === 'string' && !version.startsWith('workspace:'),
+        `${name} tarball retains a workspace protocol for ${dependency}`,
+      );
+    }
+    if (item.dir === 'packages/native') {
+      const expectedNativePackages = [
+        '@agent-guardrail/native-linux-x64-gnu',
+        '@agent-guardrail/native-darwin-x64',
+        '@agent-guardrail/native-darwin-arm64',
+        '@agent-guardrail/native-win32-x64-msvc',
+      ];
+      assert(
+        expectedNativePackages.every((dependency) => packedManifest.optionalDependencies?.[dependency] === rootPkg.version),
+        '@agent-guardrail/native tarball must declare all platform packages at the root version',
+      );
+    }
+
     for (const expected of item.expectedFiles)
       assert(tarList.includes(expected), `${name} tarball missing ${expected}`);
     assert(!tarList.some((entry) => entry.includes('.tsbuildinfo')), `${name} tarball leaks .tsbuildinfo`);
