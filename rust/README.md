@@ -28,6 +28,18 @@ Core loads the current scope/proposal under its write lock, builds a normalized 
 
 The attestation is not cryptographic proof of human identity. `ALLOW` means only that policy checks passed; it is not proof that a file write completed or that an external tool action executed. Native loading and evaluation errors fail closed; there is no JavaScript policy fallback. Generic action evaluation remains unavailable until structured action classification is part of a versioned contract.
 
+## Build the native addon
+
+Build for the current host platform after installing the Rust toolchain and workspace dependencies:
+
+```sh
+pnpm native:build
+pnpm build
+pnpm native:smoke
+```
+
+The `.node` binary is platform/architecture-specific. Build and package it separately for each supported target; never distribute a Linux-built Core artifact as a Windows or macOS native package. Core fails closed when its matching native addon is unavailable.
+
 ## Local verification
 
 From the repository root:
