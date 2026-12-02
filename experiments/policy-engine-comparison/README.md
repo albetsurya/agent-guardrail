@@ -56,7 +56,7 @@ It cannot yet establish:
 - policy update, signing, rollback, or revocation behavior;
 - approval transaction security or exactly-once execution.
 
-The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all cases. This is not a performance benchmark. A later benchmark must separate cold-start from warm evaluation, use repeated samples, and measure memory and binary size.
+The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all cases. The opt-in warm benchmark below is an initial diagnostic harness, not a complete performance benchmark. Cold-start, memory, binary-size, isolated schema-validation, policy-only, and larger-scale workload measurements remain outstanding.
 
 ## Security and interpretation notes
 
