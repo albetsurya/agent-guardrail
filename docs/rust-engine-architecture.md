@@ -43,7 +43,11 @@ agent-guardrail/
 │   ├── core/                 # Existing TS domain and application services
 │   ├── cli/                  # Existing agent-guard CLI
 │   ├── mcp-server/           # Existing MCP adapter
-│   └── native/               # NAPI-RS JS package/loader and TypeScript types
+│   ├── native/               # Public NAPI platform selector and TypeScript types
+│   ├── native-linux-x64-gnu/ # Linux x64 GNU binary package
+│   ├── native-darwin-x64/    # macOS Intel binary package
+│   ├── native-darwin-arm64/  # macOS Apple Silicon binary package
+│   └── native-win32-x64-msvc/ # Windows x64 MSVC binary package
 ├── rust/
 │   ├── Cargo.toml            # Cargo workspace
 │   ├── crates/
@@ -140,7 +144,7 @@ The TypeScript Core remains responsible for locking, revisions, backups, atomic 
 
 ## 8. NAPI-RS packaging
 
-- Publish the `@agent-guardrail/native` selector and its platform-specific optional binary packages together at the same version.
+- Publish platform binary packages first, then `@agent-guardrail/native`, then `@agent-guardrail/core` (and CLI/MCP packages) at the same version. Consumers must not receive a selector version before all referenced optional packages exist.
 - Build and test supported targets in CI before publishing.
 - Start with the repository's existing Node.js 22 baseline.
 - Define the initial support matrix explicitly (Linux GNU x64, macOS x64/arm64, Windows x64); add other targets only when CI and release artifacts exist.
