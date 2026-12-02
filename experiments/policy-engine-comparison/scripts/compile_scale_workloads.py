@@ -37,7 +37,7 @@ def main() -> None:
 
         with tarfile.open(bundle, "r:gz") as archive:
             member = next(
-                (item for item in archive.getmembers() if (item.name == "policy.wasm" or item.name.endswith("/policy.wasm"))),
+                (\n                    item\n                    for item in archive.getmembers()\n                    if item.name == "policy.wasm" or item.name.endswith("/policy.wasm")\n                ),
                 None,
             )
             if member is None:
@@ -57,7 +57,7 @@ def main() -> None:
         manifest["opa_wasm_compile_duration_ns"] = compile_ns
         manifest["opa_wasm_module_bytes"] = len(wasm)
         manifest_path.write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\\n",
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         print(
