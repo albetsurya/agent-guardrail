@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Step 7 platform package implementation complete; CI validation and 0.1.4 publication pending  
+**Status:** Step 7 implementation complete; Linux/Windows CI passed; macOS validation and 0.1.4 publication pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
