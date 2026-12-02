@@ -157,7 +157,7 @@ Arithmetic means across seven cases; throughput is the arithmetic mean of per-ca
 | 100 | 88.58 µs/op (11,289 ops/s) | 12.75 µs/op (78,405 ops/s) | 6.95× | 88.93 µs/op (11,245 ops/s) | 13.15 µs/op (76,073 ops/s) |
 | 1,000 | 807.26 µs/op (1,239 ops/s) | 100.34 µs/op (9,966 ops/s) | 8.04× | 808.06 µs/op (1,238 ops/s) | 101.54 µs/op (9,848 ops/s) |
 
-OPA-Wasm was faster in all seven request cases at all three policy counts. The policy-only per-case speedup range was 3.75×–3.89× at 10 rules, 6.84×–7.07× at 100 rules, and 7.98×–8.11× at 1,000 rules.
+OPA-Wasm was faster in all seven request cases at all three policy counts. The policy-only per-case speedup range was 3.70×–3.89× at 10 rules, 6.87×–7.17× at 100 rules, and 8.00×–8.07× at 1,000 rules.
 
 #### Construction measurements
 
@@ -167,7 +167,7 @@ OPA-Wasm was faster in all seven request cases at all three policy counts. The p
 | 100 | 1.635 ms | 0.024 ms | 0.021 ms | 50.562 ms | 0.176 ms | 0.006 ms |
 | 1,000 | 18.573 ms | 0.058 ms | 0.024 ms | 191.468 ms | 0.229 ms | 0.007 ms |
 
-OPA CLI Rego-to-Wasm compilation is separately recorded in each workload manifest at 21.644 ms, 39.XXX ms, and 158.XXX ms for 10, 100, and 1,000 rules respectively. This is a build-time measurement, not runtime module loading.
+OPA CLI Rego-to-Wasm compilation is separately recorded in each workload manifest at 21.644 ms, 43.181 ms, and 132.326 ms for 10, 100, and 1,000 rules respectively. This is a build-time measurement, not runtime module loading.
 
 #### Replication interpretation
 
