@@ -81,17 +81,6 @@ fn evaluate_proposal(request: &EvaluationRequest) -> EvaluationResponse {
         );
     }
 
-    if request.scope_status == ScopeStatus::Approved {
-        return response(
-            EvaluationOutcome::RequireApproval,
-            ReasonCode::ApprovalRequired,
-            "scope.change.requires_human_approval",
-            true,
-            request.scope_version,
-            None,
-        );
-    }
-
     response(
         EvaluationOutcome::Allow,
         ReasonCode::Allowed,
@@ -229,11 +218,11 @@ mod tests {
     }
 
     #[test]
-    fn approved_scope_change_requires_human_approval() {
+    fn approved_scope_change_can_be_proposed_without_applying()
         let result = evaluate(&request(PolicyOperation::ProposeScopeChange));
-        assert_eq!(result.outcome, EvaluationOutcome::RequireApproval);
-        assert_eq!(result.reason_code, ReasonCode::ApprovalRequired);
-        assert!(result.approval_required);
+        assert_eq!(result.outcome, EvaluationOutcome::Allow);
+        assert_eq!(result.reason_code, ReasonCode::Allowed);
+        assert!(!result.approval_required);
     }
 
     #[test]
