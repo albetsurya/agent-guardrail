@@ -90,7 +90,9 @@ function store(): ProjectStore {
 }
 
 export function rejectMcpHumanApproval(action: string): never {
-  throw new ApprovalRequiredError('MCP action "' + action + '" cannot approve human-governed changes. Use the interactive AgentGuardrail CLI to obtain explicit human approval.');
+  throw new ApprovalRequiredError(
+    'MCP action "' + action + '" cannot approve human-governed changes. Use the interactive AgentGuardrail CLI to obtain explicit human approval.',
+  );
 }
 
 function requireField<T>(value: T | undefined, field: string, action: string): T {
@@ -419,7 +421,6 @@ export function createServer(): McpServer {
         reason: z.string().min(1).optional(),
         proposal_id: z.string().min(1).optional(),
         decision: decisionSchema.optional(),
-        user_confirmed: z.boolean().optional(),
         note: z.string().optional(),
         expected_revision: z.number().int().positive().optional(),
         context: z.string().min(1).optional(),
