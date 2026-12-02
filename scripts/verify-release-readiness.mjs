@@ -130,7 +130,9 @@ try {
         '@agent-guardrail/native-win32-x64-msvc',
       ];
       assert(
-        expectedNativePackages.every((dependency) => packedManifest.optionalDependencies?.[dependency] === rootPkg.version),
+        expectedNativePackages.every(
+          (dependency) => packedManifest.optionalDependencies?.[dependency] === rootPkg.version,
+        ),
         '@agent-guardrail/native tarball must declare all platform packages at the root version',
       );
     }
