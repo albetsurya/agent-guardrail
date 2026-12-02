@@ -1,5 +1,5 @@
 import { requireCoreTerminalApproval } from '../approval.js';
-import { ApprovalRequiredError, GuardrailError, RevisionConflictError } from '../errors.js';
+import { GuardrailError, RevisionConflictError } from '../errors.js';
 import {
   type AlignmentCheck,
   AlignmentCheckSchema,
