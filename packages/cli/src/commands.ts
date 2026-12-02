@@ -271,7 +271,7 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
     .action(async (options) => {
       await handle(
         async () => {
-          await requireHumanConfirmation('Approve the current project brief?',  ctx.streams);
+          await requireHumanConfirmation('Approve the current project brief?', ctx.streams);
           const expectedRevision =
             options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision');
           return store().approveBrief(true, expectedRevision);
@@ -370,7 +370,6 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
           async () => {
             await requireHumanConfirmation(
               'Approve the current draft MVP scope?',
-              
               ctx.streams,
             );
             const expectedVersion =
