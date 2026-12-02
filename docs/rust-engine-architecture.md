@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Step 5 implementation complete pending CI verification; native Core integration limited to scope governance  
+**Status:** Step 5 implementation and Ubuntu/Windows CI validation complete; macOS validation remains pending; public native package distribution is not ready  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -35,7 +35,7 @@ The engine does not own filesystem access, approval persistence, audit history, 
 
 ## 2. Monorepo layout
 
-Proposed layout:
+Current layout:
 
 ```text
 agent-guardrail/
@@ -169,12 +169,20 @@ Performance:
 
 ## 10. CI and release
 
-The CI pipeline now includes:
+The CI pipeline includes:
 - Rust stable toolchain setup.
 - Cargo fmt, clippy, and test checks.
-- NAPI native library build and policy smoke tests on Ubuntu and Windows; macOS compatibility workflow also builds and smoke-tests the binding when dispatched or scheduled.
+- NAPI native library build and policy smoke tests on Ubuntu and Windows. The separate macOS workflow is configured for manual/scheduled execution, but a successful macOS run has not yet been verified for this release candidate.
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
 - Native package smoke tests before release.
 - Platform artifacts and checksums in release bundles.
 
 The first Core integration is limited to scope proposal creation and approved scope-change application. Generic tool/action evaluation still fails closed because the v1 request does not carry structured action classification. `ALLOW` is policy clearance only, never proof of human identity, state persistence, or external execution. Do not publish native packages until all supported platform artifacts are built and tested.
+
+
+## 11. Release-candidate verification status
+
+- Ubuntu: Rust formatting, Clippy, Rust tests, workspace checks, NAPI smoke test, and release readiness/npm pack checks passed on the current Step 5 PR head.
+- Windows: Rust formatting, Clippy, Rust tests, workspace checks, and NAPI smoke test passed. The release readiness/npm pack step is intentionally skipped on Windows.
+- macOS: workflow is configured, but no successful macOS run is available as evidence for this release candidate.
+- Public npm distribution: blocked until the platform-specific native package/install contract is implemented and validated. The private workspace package is sufficient for monorepo CI only.
