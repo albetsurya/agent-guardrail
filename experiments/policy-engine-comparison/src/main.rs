@@ -602,8 +602,8 @@ async fn run_scale_benchmark(
 
         let wasm_path = format!("{directory}/policy.wasm");
         let wasm_read_start = std::time::Instant::now();
-        let wasm_bytes = fs::read(&wasm_path)
-            .with_context(|| format!("read OPA Wasm module at {wasm_path}"))?;
+        let wasm_bytes =
+            fs::read(&wasm_path).with_context(|| format!("read OPA Wasm module at {wasm_path}"))?;
         let opa_wasm_read_ns = wasm_read_start.elapsed().as_nanos();
         let (mut opa, opa_initialization) = OpaEvaluator::load_from_bytes(&wasm_bytes).await?;
 
