@@ -135,13 +135,33 @@ fn evaluate_application(request: &EvaluationRequest) -> EvaluationResponse {
     if approval.decision != ag_domain::ApprovalDecision::Approved
         || approval.source != ag_domain::ApprovalSource::InteractiveCli
         || approval.proposal_id != proposal.proposal_id
-        || approval.proposal_revision != proposal.proposal_revision
-        || approval.scope_version != request.scope_version
     {
         return response(
             EvaluationOutcome::Deny,
             ReasonCode::ApprovalContextMismatch,
             "scope.approval.context_mismatch",
+            false,
+            request.scope_version,
+            proposal_id,
+        );
+    }
+
+    if approval.proposal_revision != proposal.proposal_revision {
+        return response(
+            EvaluationOutcome::Deny,
+            ReasonCode::StaleProposalRevision,
+            "scope.proposal.revision_stale",
+            false,
+            request.scope_version,
+            proposal_id,
+        );
+    }
+
+    if approval.scope_version != request.scope_version {
+        return response(
+            EvaluationOutcome::Deny,
+            ReasonCode::StaleScopeRevision,
+            "scope.revision.stale",
             false,
             request.scope_version,
             proposal_id,
@@ -275,7 +295,7 @@ mod tests {
         input.approval = Some(approval);
         let result = evaluate(&input);
         assert_eq!(result.outcome, EvaluationOutcome::Deny);
-        assert_eq!(result.reason_code, ReasonCode::ApprovalContextMismatch);
+        assert_eq!(result.reason_code, ReasonCode::StaleProposalRevision);
     }
 
     #[test]
