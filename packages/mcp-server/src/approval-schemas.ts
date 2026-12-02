@@ -21,7 +21,7 @@ export const projectToolInputSchema = z.object({
   deferred: z.array(z.string()).optional(),
   expected_revision: z.number().int().positive().optional(),
   expected_version: z.number().int().positive().optional(),
-  });
+});
 
 export const scopeGuardToolInputSchema = z
   .object({
@@ -43,5 +43,4 @@ export const scopeGuardToolInputSchema = z
     author: z.string().optional(),
     supersedes_id: z.string().optional(),
     idempotency_key: z.string().min(1).max(128).optional(),
-  })
-  .strict();
+  });
