@@ -9,7 +9,7 @@ mod validation;
 
 pub use contract::{
     ApprovalAttestation, ApprovalDecision, ApprovalSource, EvaluationOutcome, EvaluationRequest,
-    EvaluationResponse, PolicyOperation, ProposalContext, ScopeStatus,
+    EvaluationResponse, PolicyOperation, ProposalContext, ProposalStatus, ScopeStatus,
 };
 pub use reason::ReasonCode;
 pub use validation::{DomainValidationError, validate_request};
