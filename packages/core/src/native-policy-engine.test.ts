@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GuardrailError } from './errors.js';
 import { createNativePolicyEngine, type NativePolicyRequest } from './native-policy-engine.js';
 
 const request: NativePolicyRequest = {
@@ -32,7 +31,7 @@ describe('createNativePolicyEngine', () => {
         throw new Error('binary missing');
       }),
     ).toThrowError(
-      expect.objectContaining<Partial<GuardrailError>>({ code: 'NATIVE_ENGINE_UNAVAILABLE' }),
+      expect.objectContaining({ code: 'NATIVE_ENGINE_UNAVAILABLE' }),
     );
   });
 
