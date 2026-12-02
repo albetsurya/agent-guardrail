@@ -222,8 +222,13 @@ export class ProjectStore {
     return this.sessions.latestHandoff();
   }
 
-  withIdempotency<T>(scope: string, key: string | undefined, operation: () => Promise<T>): Promise<T> {
-    return this.storage.withIdempotency(scope, key, operation);
+  withIdempotency<T>(
+    scope: string,
+    key: string | undefined,
+    request: unknown,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    return this.storage.withIdempotency(scope, key, request, operation);
   }
 
   async getTaskContext(taskId: string): Promise<{
