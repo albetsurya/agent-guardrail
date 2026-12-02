@@ -74,7 +74,7 @@ Configure the local server under `mcp.servers` in `opencode.json`/`opencode.json
 
 ## Important limitations
 
-- The Rust-backed Core path currently requires a matching native addon built from the repository checkout. The published Core package does not yet provision a public platform-specific native dependency; npm-only consumers should not assume Rust evaluation is available.
+- The build stages the current host's native addon into the Core package tarball. That artifact is host/architecture-specific; it is not a cross-platform package. Until platform-specific optional packages or an equivalent install selector are published and validated, do not assume one public Core tarball supports Linux, Windows, and macOS.
 
 - MCP gives agents access to AgentGuardrail state and controlled operations; it does not intercept every file edit or terminal action performed by every host.
 - Native hooks differ by host and must be verified separately.
