@@ -54,7 +54,6 @@ def main() -> None:
         manifest_path = directory / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["opa_cli_version"] = version
-        manifest["opa_rego_validation_duration_ns"] = None
         manifest["opa_wasm_compile_duration_ns"] = compile_ns
         manifest["opa_wasm_module_bytes"] = len(wasm)
         manifest_path.write_text(
