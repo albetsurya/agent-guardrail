@@ -14,6 +14,7 @@ struct Case {
 fn cases() -> Vec<Case> {
     vec![
         Case { name: "matching agent and resource", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "ALLOW" },
+        Case { name: "cross-tenant request", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"other-org"}), expected: "DENY" },
         Case { name: "delegated subject on fixture allowlist", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"alice"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "ALLOW" },
         Case { name: "delegated subject outside fixture allowlist", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"human","id":"bob"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "DENY" },
         Case { name: "invalid delegation subject type", input: json!({"principal":{"type":"agent","id":"calendar-assistant"},"delegation":{"subject":{"type":"service","id":"alice"}},"action":{"id":"calendar.event.create"},"resource":{"id":"team-calendar"},"tenant":"org-demo"}), expected: "INVALID" },
