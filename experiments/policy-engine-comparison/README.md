@@ -28,7 +28,7 @@ Both engine adapters first validate the same request against `schemas/authorizat
 
 The Cedar path additionally parses `schemas/cedar-schema.json` and supplies that schema to `Context::from_json_value` and `Request::new`. This exercises Cedar's native action/context/request schema checks. The OPA policy contains defensive type and required-field guards as a second line of defense. OPA's `opa check --strict` remains static Rego validation, not request-time schema validation.
 
-The corpus covers five valid policy cases (permit, unknown principal, explicit deny-overrides-permit, wrong resource, wrong action) and four malformed-request cases (missing action id, wrong principal type, unexpected top-level field, missing tenant). Additional adversarial probes verify that Cedar rejects a wrong-typed context attribute and an entity attribute absent from its schema, and that an undefined OPA entrypoint is surfaced as an error/non-decision rather than converted into DENY. The process exits non-zero if either engine disagrees with the expected result or with the other engine, or if either malformed-data probe is unexpectedly accepted.
+The corpus covers seven valid policy cases (including one-hop delegation where the agent and delegated human must both be authorized) and five malformed-request cases (missing action id, wrong principal type, unexpected top-level field, missing tenant, and invalid delegation subject type). Additional adversarial probes verify that Cedar rejects a wrong-typed context attribute and an entity attribute absent from its schema, and that an undefined OPA entrypoint is surfaced as an error/non-decision rather than converted into DENY. Delegation cases compare an authorized agent acting for an authorized human subject (ALLOW) with the same agent acting for a subject without matching authority (DENY). The process exits non-zero if either engine disagrees with the expected result or with the other engine, or if either malformed-data probe is unexpectedly accepted.
 
 ## What this spike can and cannot establish
 
@@ -40,7 +40,7 @@ It can compare:
 - Rust embedding and developer ergonomics.
 
 It cannot yet establish:
-- parity for delegated human authority or attribute-rich context;
+- cryptographic validation of delegation grants, delegation revocation, or attribute-rich context;
 - production performance or memory overhead;
 - policy update, signing, rollback, or revocation behavior;
 - approval transaction security or exactly-once execution.
@@ -50,7 +50,7 @@ The runner loads the Wasmtime engine, module, store, and OPA policy once, then r
 ## Security and interpretation notes
 
 - A Cedar or OPA ALLOW is only a policy decision. It does not prove approval, execution, or an external side effect.
-- Inputs in this fixture are test data. Production identity must be derived at the Gateway boundary.
+- Delegation in this fixture is a one-hop authorization-context shape only. The supplied subject ID is not authenticated and does not prove that a grant exists; production must verify an authenticated, scoped, expiring delegation grant at the Gateway boundary.
 - The shared JSON Schema is the request-envelope contract; Cedar's schema additionally validates Cedar action applicability and context types. These are complementary layers, not identical schema languages.
 - The fixture deliberately excludes human approval. Approval remains a separate transaction and trusted authority.
 - Do not add this experiment crate to the production Cargo workspace or NAPI binding until the architecture decision is accepted.
