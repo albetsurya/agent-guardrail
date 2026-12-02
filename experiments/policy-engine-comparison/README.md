@@ -69,3 +69,19 @@ The runner loads the Wasmtime engine, module, store, and OPA policy once, then r
 ## Initial hypothesis
 
 Cedar may offer a more direct fit for a Rust-first authorization PDP because its PARC model, schema validation, and Rust authorizer are first-class. OPA remains relevant if Rego's general-purpose policy model, Wasm portability, and policy-management ecosystem justify the additional runtime and integration surface. The spike must provide evidence before selecting either.
+
+
+## Latest correctness validation
+
+The dedicated GitHub Actions comparison completed successfully on commit
+`e2b58141fca8ddcbabe780f3434b425c66b38de1`:
+
+- Workflow run: https://github.com/albetsurya/agent-guardrail/actions/runs/46809062414
+- All 15 shared comparison cases passed with matching expected outcomes.
+- Cedar rejected the malformed context and entity probes.
+- The undefined OPA entrypoint was rejected as a non-decision.
+
+This validates only the current synthetic correctness corpus. It does not select Cedar
+or OPA-Wasm, establish production performance, authenticate delegation, or prove
+Gateway enforcement. The next evidence gate is a reproducible benchmark using a
+larger, versioned workload corpus; no benchmark results exist yet.
