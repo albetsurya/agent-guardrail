@@ -71,20 +71,25 @@ The runner loads the Wasmtime engine, module, store, and OPA policy once, then r
 Cedar may offer a more direct fit for a Rust-first authorization PDP because its PARC model, schema validation, and Rust authorizer are first-class. OPA remains relevant if Rego's general-purpose policy model, Wasm portability, and policy-management ecosystem justify the additional runtime and integration surface. The spike must provide evidence before selecting either.
 
 
-## Latest correctness validation
+## Latest correctness and CI validation
 
-The dedicated GitHub Actions comparison completed successfully on commit
-`e2b58141fca8ddcbabe780f3434b425c66b38de1`:
+The latest comparison and repository CI runs completed successfully on commit
+`263021db848453b4ef0c62ed5f61e2dd416be86f`:
 
-- Workflow run: https://github.com/albetsurya/agent-guardrail/actions/runs/46809062414
-- All 15 shared comparison cases passed with matching expected outcomes.
+- [Policy Engine Comparison Spike #101](https://github.com/albetsurya/agent-guardrail/actions/runs/46819337566) — passed.
+- [Policy Engine Comparison Spike #100](https://github.com/albetsurya/agent-guardrail/actions/runs/46819331514) — passed.
+- [Repository CI #46819337573](https://github.com/albetsurya/agent-guardrail/actions/runs/46819337573) — Ubuntu, Windows, and macOS passed.
+- [Repository CI #46819331513](https://github.com/albetsurya/agent-guardrail/actions/runs/46819331513) — Ubuntu, Windows, and macOS passed.
+- All 15 shared comparison cases passed: eight policy outcomes and seven malformed-request cases.
 - Cedar rejected the malformed context and entity probes.
 - The undefined OPA entrypoint was rejected as a non-decision.
+- Rust formatting, Rego validation, and OPA bundle build passed.
 
-This validates only the current synthetic correctness corpus. It does not select Cedar
-or OPA-Wasm, establish production performance, authenticate delegation, or prove
-Gateway enforcement. The next evidence gate is a reproducible benchmark using a
-larger, versioned workload corpus; no benchmark results exist yet.
+The correctness result establishes parity only for this synthetic fixture corpus. It does
+not select Cedar or OPA-Wasm, establish production performance, authenticate delegation,
+or prove Gateway enforcement. The warm benchmark was not enabled in these runs; no
+benchmark results or performance conclusions exist yet. The next evidence gate is a
+larger, versioned workload corpus and a reproducible controlled benchmark.
 
 ## Warm benchmark runner
 
