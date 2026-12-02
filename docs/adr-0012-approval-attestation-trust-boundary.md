@@ -1,6 +1,6 @@
 # ADR-0012 — Approval attestation trust boundary
 
-**Status:** Proposed  
+**Status:** Accepted for local MVP; cryptographic receipt authority deferred  
 **Scope:** Approval provenance for protected state transitions and future governed tool execution
 
 ## Context
@@ -15,7 +15,7 @@ The MCP adapter rejects approval actions. Rust's `ApprovalAttestation` is intent
 
 A boolean such as `user_confirmed: true`, a caller-selected source enum, or a self-asserted identity must never grant approval. A TTY check is a useful workflow safeguard, but is not cryptographic identity proof and does not defend against a compromised local process.
 
-## Decision proposal
+## Decision
 
 Keep policy evaluation pure and move approval authenticity, expiry, revocation, and one-time consumption to a trusted, stateful approval boundary owned by the TypeScript Core initially.
 
@@ -43,6 +43,8 @@ A future receipt must be issued by the trusted approval authority, not construct
 - receipt format/version.
 
 The authority must reject unknown issuers/audiences, invalid signatures or MACs, expired/revoked receipts, mismatched bindings, and stale policy/state context. Canonicalization must be deterministic and versioned; hashing raw, non-canonical JSON is not sufficient.
+
+This receipt authority is a future design requirement, not part of the current local MVP implementation. The current TTY flow remains a documented workflow safeguard only.
 
 A cryptographically signed receipt is not, by itself, proof of a human. It proves that the configured issuer issued the receipt. The issuer must only issue after a trusted human-interaction flow. On a local-only deployment, the trust assumption is the integrity of the local CLI process and OS user session; document this limitation rather than overstating identity assurance.
 
