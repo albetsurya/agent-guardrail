@@ -62,7 +62,7 @@ Keep `agent-guard` as the sole user-facing CLI. Add a policy-oriented command gr
 
 ## ADR-0011 — Rust workspace inside the existing monorepo
 
-**Status:** Accepted; implementation not started
+**Status:** Accepted; M1 workspace scaffold added, verification pending
 
 Keep `packages/core`, `packages/cli`, and `packages/mcp-server` intact. Add a Cargo workspace under `rust/` and a Node package under `packages/native/`. The pnpm workspace remains responsible for JavaScript packages; Cargo manages Rust crates independently. The canonical project state remains JSON/Markdown under `.agentguardrail/`.
 
