@@ -37,6 +37,52 @@ fn validate_input(validator: &Validator, input: &Value) -> bool {
     validator.is_valid(input)
 }
 
+fn opa_outcome(assignments: Value) -> Result<String> {
+    let assignments = assignments
+        .as_array()
+        .context("OPA evaluation did not return a result-set array")?;
+    anyhow::ensure!(
+        assignments.len() == 1,
+        "OPA evaluation returned {} assignments; expected exactly one",
+        assignments.len()
+    );
+
+    assignments[0]
+        .get("result")
+        .and_then(|value| value.get("outcome"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .context("OPA result did not contain a string result.outcome")
+}
+
+fn assert_cedar_rejects_malformed_schema_data(schema: &Schema) -> Result<()> {
+    let action: cedar_policy::EntityUid =
+        r#"Action::"calendar.event.create""#.parse()?;
+
+    let malformed_context =
+        Context::from_json_value(json!({"tenant": 42}), Some((schema, &action)));
+    anyhow::ensure!(
+        malformed_context.is_err(),
+        "Cedar accepted a context whose tenant has the wrong type"
+    );
+
+    let malformed_entities = Entities::from_json_value(
+        json!([{
+            "uid": {"type": "Agent", "id": "unexpected-attribute-agent"},
+            "attrs": {"is_admin": true},
+            "parents": []
+        }]),
+        Some(schema),
+    );
+    anyhow::ensure!(
+        malformed_entities.is_err(),
+        "Cedar accepted an entity with an attribute absent from its schema"
+    );
+
+    println!("Cedar rejected malformed context and entity data.");
+    Ok(())
+}
+
 fn cedar_decision(
     policy: &PolicySet,
     schema: &Schema,
@@ -91,21 +137,33 @@ impl OpaEvaluator {
             .policy
             .evaluate(&mut self.store, "agentguardrail/authz/decision", input)
             .await?;
-        let assignments = assignments
-            .as_array()
-            .context("OPA evaluation did not return a result-set array")?;
-        anyhow::ensure!(
-            assignments.len() == 1,
-            "OPA evaluation returned {} assignments; expected exactly one",
-            assignments.len()
-        );
+        opa_outcome(assignments)
+    }
 
-        assignments[0]
-            .get("result")
-            .and_then(|value| value.get("outcome"))
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-            .context("OPA result did not contain a string result.outcome")
+    async fn assert_undefined_is_not_a_decision(&mut self) -> Result<()> {
+        let result = self
+            .policy
+            .evaluate(
+                &mut self.store,
+                "agentguardrail/authz/undefined_probe",
+                &json!({}),
+            )
+            .await;
+
+        match result {
+            Err(_) => {
+                println!("OPA undefined probe returned an evaluation error, not a decision.");
+            }
+            Ok(assignments) => {
+                anyhow::ensure!(
+                    opa_outcome(assignments).is_err(),
+                    "OPA undefined result was incorrectly accepted as an authorization decision"
+                );
+                println!("OPA undefined result was rejected as a non-decision.");
+            }
+        }
+
+        Ok(())
     }
 }
 
@@ -127,6 +185,7 @@ async fn main() -> Result<()> {
         .with_draft(Draft::Draft202012)
         .build(&request_schema)
         .context("compile shared request JSON Schema")?;
+    assert_cedar_rejects_malformed_schema_data(&cedar_schema)?;
 
     let wasm_path = env::args()
         .nth(1)
@@ -151,6 +210,7 @@ async fn main() -> Result<()> {
     if failures > 0 {
         anyhow::bail!("{failures} policy-engine comparison case(s) failed");
     }
+    opa.assert_undefined_is_not_a_decision().await?;
     println!("All {} comparison cases passed.", cases().len());
     Ok(())
 }
