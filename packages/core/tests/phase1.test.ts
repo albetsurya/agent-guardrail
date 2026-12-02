@@ -299,10 +299,15 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(exactRetry).toEqual(first);
     expect(executions).toBe(1);
     await expect(
-      store.withIdempotency('adversarial_test', 'replay-key', { ...request, title: 'Different operation' }, async () => {
-        executions += 1;
-        return { id: 'MUST-NOT-RUN', accepted: true };
-      }),
+      store.withIdempotency(
+        'adversarial_test',
+        'replay-key',
+        { ...request, title: 'Different operation' },
+        async () => {
+          executions += 1;
+          return { id: 'MUST-NOT-RUN', accepted: true };
+        },
+      ),
     ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     expect(executions).toBe(1);
   });
