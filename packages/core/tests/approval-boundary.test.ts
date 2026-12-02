@@ -33,7 +33,7 @@ describe('Core approval boundary', () => {
     await expect(store.approveBrief(brief.revision)).rejects.toBeInstanceOf(ApprovalRequiredError);
     await expect(store.approveScope(scope.version)).rejects.toBeInstanceOf(ApprovalRequiredError);
     await expect(
-      store.decideScopeChange(proposal.id, 'approved', 'Agent requested approval', proposal.revision),
+      store.decideScopeChange(proposal.id, 'rejected', 'Agent requested rejection', proposal.revision),
     ).rejects.toBeInstanceOf(ApprovalRequiredError);
 
     // Legacy positional booleans must never be interpreted as human authorization.
