@@ -198,19 +198,45 @@ struct OpaEvaluator {
     policy: Policy<DefaultContext>,
 }
 
+#[derive(Default)]
+struct OpaInitializationMetrics {
+    engine_create_ns: u128,
+    module_compile_ns: u128,
+    runtime_initialize_ns: u128,
+    policy_data_initialize_ns: u128,
+}
+
 impl OpaEvaluator {
     async fn load(wasm_path: &str) -> Result<Self> {
-        let config = wasmtime::Config::new();
-        let engine = wasmtime::Engine::new(&config)?;
         let wasm =
             fs::read(wasm_path).with_context(|| format!("read OPA Wasm module at {wasm_path}"))?;
-        let module = wasmtime::Module::new(&engine, wasm)?;
-        let mut store = wasmtime::Store::new(&engine, ());
-        let runtime = Runtime::new(&mut store, &module).await?;
-        let data = Value::Object(serde_json::Map::new());
-        let policy = runtime.with_data(&mut store, &data).await?;
+        let (evaluator, _) = Self::load_from_bytes(&wasm).await?;
+        Ok(evaluator)
+    }
 
-        Ok(Self { store, policy })
+    async fn load_from_bytes(wasm: &[u8]) -> Result<(Self, OpaInitializationMetrics)> {
+        let mut metrics = OpaInitializationMetrics::default();
+
+        let started = std::time::Instant::now();
+        let config = wasmtime::Config::new();
+        let engine = wasmtime::Engine::new(&config)?;
+        metrics.engine_create_ns = started.elapsed().as_nanos();
+
+        let started = std::time::Instant::now();
+        let module = wasmtime::Module::new(&engine, wasm)?;
+        metrics.module_compile_ns = started.elapsed().as_nanos();
+
+        let mut store = wasmtime::Store::new(&engine, ());
+        let started = std::time::Instant::now();
+        let runtime = Runtime::new(&mut store, &module).await?;
+        metrics.runtime_initialize_ns = started.elapsed().as_nanos();
+
+        let data = Value::Object(serde_json::Map::new());
+        let started = std::time::Instant::now();
+        let policy = runtime.with_data(&mut store, &data).await?;
+        metrics.policy_data_initialize_ns = started.elapsed().as_nanos();
+
+        Ok((Self { store, policy }, metrics))
     }
 
     async fn decision(&mut self, validator: &Validator, input: &Value) -> Result<String> {
@@ -575,9 +601,11 @@ async fn run_scale_benchmark(
         let cedar_policy_parse_ns = cedar_parse_start.elapsed().as_nanos();
 
         let wasm_path = format!("{directory}/policy.wasm");
-        let opa_load_start = std::time::Instant::now();
-        let mut opa = OpaEvaluator::load(&wasm_path).await?;
-        let opa_wasm_module_load_ns = opa_load_start.elapsed().as_nanos();
+        let wasm_read_start = std::time::Instant::now();
+        let wasm_bytes = fs::read(&wasm_path)
+            .with_context(|| format!("read OPA Wasm module at {wasm_path}"))?;
+        let opa_wasm_read_ns = wasm_read_start.elapsed().as_nanos();
+        let (mut opa, opa_initialization) = OpaEvaluator::load_from_bytes(&wasm_bytes).await?;
 
         let corpus: Value =
             serde_json::from_slice(&fs::read(format!("{directory}/requests.json"))?)?;
@@ -723,9 +751,13 @@ async fn run_scale_benchmark(
             json!({
                 "manifest": manifest,
                 "cedar_policy_parse_ns": cedar_policy_parse_ns,
-                "opa_wasm_module_load_ns": opa_wasm_module_load_ns,
+                "opa_wasm_read_ns": opa_wasm_read_ns,
+                "opa_wasmtime_engine_create_ns": opa_initialization.engine_create_ns,
+                "opa_wasm_module_compile_ns": opa_initialization.module_compile_ns,
+                "opa_runtime_initialize_ns": opa_initialization.runtime_initialize_ns,
+                "opa_policy_data_initialize_ns": opa_initialization.policy_data_initialize_ns,
                 "cedar_policy_source_bytes": cedar_source.len(),
-                "opa_wasm_module_bytes": fs::metadata(&wasm_path)?.len(),
+                "opa_wasm_module_bytes": wasm_bytes.len(),
                 "case_results": case_results
             }),
         );
