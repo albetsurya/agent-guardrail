@@ -26,7 +26,8 @@
     "skills:sync": "node scripts/skills.mjs sync",
     "verify:release": "node scripts/verify-release-readiness.mjs",
     "pack:npm": "node scripts/verify-release-readiness.mjs --pack",
-    "check": "pnpm lint && pnpm skills:check && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm skills:check && pnpm typecheck && pnpm test",
+    "native:smoke": "node scripts/test-native-integration.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",
