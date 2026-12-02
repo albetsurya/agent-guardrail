@@ -21,3 +21,15 @@ pub enum ReasonCode {
     ProposalNotFound,
     ProposalNotPending,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ReasonCode;
+
+    #[test]
+    fn reason_code_serialization_is_stable() {
+        let encoded = serde_json::to_string(&ReasonCode::ApprovalRequired)
+            .expect("reason code serializes");
+        assert_eq!(encoded, r#""APPROVAL_REQUIRED""#);
+    }
+}
