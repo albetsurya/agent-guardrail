@@ -19,7 +19,6 @@ if (!platformLibrary) {
 const result = spawnSync('cargo', ['build', '--manifest-path', manifest, '--release'], {
   cwd: root,
   stdio: 'inherit',
-  shell: process.platform === 'win32',
 });
 
 if (result.error) throw result.error;
