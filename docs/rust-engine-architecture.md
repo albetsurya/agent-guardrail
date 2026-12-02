@@ -146,7 +146,7 @@ The TypeScript Core remains responsible for locking, revisions, backups, atomic 
 - Define the initial support matrix explicitly (Linux GNU x64, macOS x64/arm64, Windows x64); add other targets only when CI and release artifacts exist.
 - If the native binary is unavailable, return an actionable `NATIVE_ENGINE_UNAVAILABLE` error. Do not silently claim that Rust evaluation occurred or silently fall back to a different implementation.
 - Keep the public Core/CLI/MCP contracts independent of NAPI-specific details.
-- **Packaging limitation:** the current `@agent-guardrail/native` workspace package is private and the Core package does not yet declare a published platform-native dependency. The integration is verified inside this monorepo; do not claim that installing the public Core npm package alone provides the native evaluator. Before public release, publish platform-specific optional native packages (or an equivalent supported install mechanism) and make the Core package dependency/loader contract explicit.
+- **Packaging limitation:** `pnpm native:build` stages the current host's loader and `.node` binary under `packages/core/dist/native`; the release pack check verifies both files are present in the Core tarball. This makes a tarball host-target-specific, not portable across operating systems/architectures. The private `@agent-guardrail/native` workspace package is not a public platform selector, and Core does not yet resolve platform-specific optional dependencies. Before a cross-platform public release, publish platform-specific optional native packages (or an equivalent supported install mechanism) and validate each target's install/load path.
 
 ## 9. Testing strategy
 
