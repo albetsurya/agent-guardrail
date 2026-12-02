@@ -1,0 +1,13 @@
+[package]
+name = "ag-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Versioned domain contracts for the AgentGuardrail policy engine."
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
