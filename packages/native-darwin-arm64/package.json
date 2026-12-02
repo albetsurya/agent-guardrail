@@ -1,0 +1,24 @@
+{
+  "name": "@agent-guardrail/native-darwin-arm64",
+  "version": "0.1.3",
+  "license": "MIT",
+  "description": "macOS arm64 native addon for AgentGuardrail.",
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "main": "./agent_guardrail_native.node",
+  "files": [
+    "agent_guardrail_native.node"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/albetsurya/agent-guardrail.git",
+    "directory": "packages/native-darwin-arm64"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
