@@ -11,7 +11,7 @@ import {
   type Verification,
 } from '@agent-guardrail/core';
 import { Command, CommanderError } from 'commander';
-import { type InteractiveStreams, requireHumanConfirmation, runInteractiveKickoff } from './interactive.js';
+import { type InteractiveStreams, runInteractiveKickoff } from './interactive.js';
 import {
   exitCodeForDoctor,
   exitCodeForError,
