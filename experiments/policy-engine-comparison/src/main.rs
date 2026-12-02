@@ -188,6 +188,155 @@ impl OpaEvaluator {
     }
 }
 
+fn percentile(sorted: &[u128], percentile: f64) -> u128 {
+    if sorted.is_empty() {
+        return 0;
+    }
+    let index = (((sorted.len() - 1) as f64) * percentile).ceil() as usize;
+    sorted[index.min(sorted.len() - 1)]
+}
+
+fn summarize_batch_samples(samples_ns: &[u128], operations_per_sample: usize) -> Value {
+    let mut sorted = samples_ns.to_vec();
+    sorted.sort_unstable();
+    let count = sorted.len();
+    let mean = if count == 0 {
+        0.0
+    } else {
+        sorted.iter().map(|v| *v as f64).sum::<f64>() / count as f64
+    };
+    let variance = if count == 0 {
+        0.0
+    } else {
+        sorted.iter().map(|v| {
+            let delta = *v as f64 - mean;
+            delta * delta
+        }).sum::<f64>() / count as f64
+    };
+    let total_ns: u128 = samples_ns.iter().sum();
+    let total_operations = count * operations_per_sample;
+    json!({
+        "sample_kind": "batch_mean_latency",
+        "operations_per_sample": operations_per_sample,
+        "sample_count": count,
+        "p50_batch_ns": percentile(&sorted, 0.50),
+        "p95_batch_ns": percentile(&sorted, 0.95),
+        "p99_batch_ns": percentile(&sorted, 0.99),
+        "mean_batch_ns": mean,
+        "stddev_batch_ns": variance.sqrt(),
+        "mean_ns_per_operation": mean / operations_per_sample as f64,
+        "operations_per_second": if total_ns == 0 { 0.0 } else {
+            (total_operations as f64) * 1_000_000_000.0 / total_ns as f64
+        },
+        "raw_batch_samples_ns": samples_ns
+    })
+}
+
+async fn run_benchmark(
+    cedar_policy: &PolicySet,
+    cedar_schema: &Schema,
+    validator: &Validator,
+    opa: &mut OpaEvaluator,
+    iterations: usize,
+    repetitions: usize,
+) -> Result<()> {
+    anyhow::ensure!(iterations >= 1_000, "benchmark iterations must be at least 1000");
+    anyhow::ensure!(repetitions >= 3, "benchmark repetitions must be at least 3");
+
+    let all_cases = cases();
+    let valid_cases: Vec<&Case> = all_cases.iter()
+        .filter(|case| validate_input(validator, &case.input))
+        .collect();
+
+    // Correctness gate: no timing begins unless the complete fixture still agrees.
+    for case in &all_cases {
+        let cedar = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
+        let opa_result = opa.decision(validator, &case.input).await?;
+        anyhow::ensure!(
+            cedar == case.expected && opa_result == case.expected && cedar == opa_result,
+            "correctness gate failed for {}: expected {}, Cedar {}, OPA {}",
+            case.name, case.expected, cedar, opa_result
+        );
+    }
+    opa.assert_undefined_is_not_a_decision().await?;
+
+    // Warm both engines before recording any samples.
+    for case in &valid_cases {
+        for _ in 0..1_000 {
+            let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
+            let _ = opa.decision(validator, &case.input).await?;
+        }
+    }
+
+    let mut results = serde_json::Map::new();
+    for case in &all_cases {
+        let mut cedar_samples = Vec::new();
+        let mut opa_samples = Vec::new();
+
+        if validate_input(validator, &case.input) {
+            for repetition in 0..repetitions {
+                // Each recorded sample is the mean latency of a batch, not a
+                // per-request tail-latency observation. Alternate engine order.
+                if repetition % 2 == 0 {
+                    let start = std::time::Instant::now();
+                    for _ in 0..iterations {
+                        let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
+                    }
+                    cedar_samples.push(start.elapsed().as_nanos());
+
+                    let start = std::time::Instant::now();
+                    for _ in 0..iterations {
+                        let _ = opa.decision(validator, &case.input).await?;
+                    }
+                    opa_samples.push(start.elapsed().as_nanos());
+                } else {
+                    let start = std::time::Instant::now();
+                    for _ in 0..iterations {
+                        let _ = opa.decision(validator, &case.input).await?;
+                    }
+                    opa_samples.push(start.elapsed().as_nanos());
+
+                    let start = std::time::Instant::now();
+                    for _ in 0..iterations {
+                        let _ = cedar_decision(cedar_policy, cedar_schema, validator, &case.input)?;
+                    }
+                    cedar_samples.push(start.elapsed().as_nanos());
+                }
+            }
+        }
+
+        results.insert(case.name.to_owned(), json!({
+            "expected": case.expected,
+            "request_valid": validate_input(validator, &case.input),
+            "cedar": summarize_batch_samples(&cedar_samples, iterations),
+            "opa_wasm": summarize_batch_samples(&opa_samples, iterations)
+        }));
+    }
+
+    let output = json!({
+        "benchmark_kind": "synthetic_fixture_warm_evaluation",
+        "warning": "Not production capacity data. Samples are batch mean latency, not per-request p95/p99. Invalid requests are validated but not sent to policy evaluation.",
+        "iterations_per_sample": iterations,
+        "repetitions": repetitions,
+        "warmup_iterations_per_valid_case": 1000,
+        "case_count": all_cases.len(),
+        "valid_policy_case_count": valid_cases.len(),
+        "invalid_request_cases_are_not_timed_as_policy_evaluation": true,
+        "environment": {
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
+            "available_parallelism": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+        },
+        "results": results
+    });
+
+    fs::create_dir_all("build")?;
+    fs::write("build/benchmark-results.json", serde_json::to_vec_pretty(&output)?)?;
+    println!("Benchmark results written to build/benchmark-results.json");
+    println!("Note: this fixture benchmark reports batch-mean latency only; it does not provide per-request p95/p99 or cold-start measurements.");
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let policy_source = fs::read_to_string("policies/agentguardrail.cedar")
@@ -208,8 +357,10 @@ async fn main() -> Result<()> {
         .context("compile shared request JSON Schema")?;
     assert_cedar_rejects_malformed_schema_data(&cedar_schema)?;
 
-    let wasm_path = env::args()
-        .nth(1)
+    let args: Vec<String> = env::args().skip(1).collect();
+    let wasm_path = args.iter()
+        .find(|arg| !arg.starts_with("--"))
+        .cloned()
         .unwrap_or_else(|| "build/policy.wasm".to_owned());
     let mut opa = OpaEvaluator::load(&wasm_path).await?;
 
@@ -233,5 +384,26 @@ async fn main() -> Result<()> {
     }
     opa.assert_undefined_is_not_a_decision().await?;
     println!("All {} comparison cases passed.", cases().len());
+
+    if args.iter().any(|arg| arg == "--benchmark") {
+        let iterations = args.iter().position(|arg| arg == "--iterations")
+            .and_then(|index| args.get(index + 1))
+            .map(|value| value.parse::<usize>())
+            .transpose()?
+            .unwrap_or(100_000);
+        let repetitions = args.iter().position(|arg| arg == "--repetitions")
+            .and_then(|index| args.get(index + 1))
+            .map(|value| value.parse::<usize>())
+            .transpose()?
+            .unwrap_or(10);
+        run_benchmark(
+            &cedar_policy,
+            &cedar_schema,
+            &validator,
+            &mut opa,
+            iterations,
+            repetitions,
+        ).await?;
+    }
     Ok(())
 }
