@@ -75,7 +75,7 @@ Example:
 ```json
 {
   "contract_version": 1,
-  "policy_version": "0.1.0",
+  "policy_version": 1,
   "outcome": "REQUIRE_APPROVAL",
   "reason_code": "OUTSIDE_APPROVED_SCOPE",
   "explanation_key": "scope.change.requires_human_approval",
