@@ -30,8 +30,7 @@ fn evaluate_policy_json(request_json: &str) -> std::result::Result<String, Strin
         .map_err(|error| format!("INVALID_REQUEST_JSON: {error}"))?;
 
     let response = ag_policy::evaluate(&request);
-    serde_json::to_string(&response)
-        .map_err(|error| format!("SERIALIZATION_ERROR: {error}"))
+    serde_json::to_string(&response).map_err(|error| format!("SERIALIZATION_ERROR: {error}"))
 }
 
 #[cfg(test)]
@@ -78,10 +77,9 @@ mod tests {
         let mut request: EvaluationRequest =
             serde_json::from_str(&valid_request_json()).expect("request parses");
         request.contract_version = 999;
-        let response = evaluate_policy_json(
-            &serde_json::to_string(&request).expect("request serializes"),
-        )
-        .expect("policy invalidity is a structured response");
+        let response =
+            evaluate_policy_json(&serde_json::to_string(&request).expect("request serializes"))
+                .expect("policy invalidity is a structured response");
         let parsed: serde_json::Value =
             serde_json::from_str(&response).expect("response is valid JSON");
 
