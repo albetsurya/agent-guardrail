@@ -92,10 +92,16 @@ fn evaluate_proposal(request: &EvaluationRequest) -> EvaluationResponse {
 }
 
 fn evaluate_application(request: &EvaluationRequest) -> EvaluationResponse {
-    let proposal = request
-        .proposal
-        .as_ref()
-        .expect("proposal presence is validated for ApplyScopeChange");
+    let Some(proposal) = request.proposal.as_ref() else {
+        return response(
+            EvaluationOutcome::Invalid,
+            ReasonCode::InvalidInput,
+            "request.proposal.required",
+            false,
+            request.scope_version,
+            None,
+        );
+    };
 
     let proposal_id = Some(proposal.proposal_id.clone());
 
