@@ -12,7 +12,7 @@ pub use contract::{
     EvaluationResponse, PolicyOperation, ProposalContext, ProposalStatus, ScopeStatus,
 };
 pub use reason::ReasonCode;
-pub use validation::{DomainValidationError, validate_request};
+pub use validation::{validate_request, DomainValidationError};
 
 /// Current JSON contract version understood by this crate.
 pub const CONTRACT_VERSION: u16 = 1;
