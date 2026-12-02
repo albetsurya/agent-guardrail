@@ -48,6 +48,7 @@ pub fn evaluate(request: &EvaluationRequest) -> EvaluationResponse {
             ReasonCode::StaleScopeRevision,
             "scope.revision.stale",
             false,
+            request.scope_version,
             request
                 .proposal
                 .as_ref()
@@ -233,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn approved_scope_change_can_be_proposed_without_applying()
+    fn approved_scope_change_can_be_proposed_without_applying() {
         let result = evaluate(&request(PolicyOperation::ProposeScopeChange));
         assert_eq!(result.outcome, EvaluationOutcome::Allow);
         assert_eq!(result.reason_code, ReasonCode::Allowed);
