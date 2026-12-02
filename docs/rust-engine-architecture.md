@@ -55,7 +55,7 @@ agent-guardrail/
 └── .github/workflows/
 ```
 
-The `packages/native` package is included in pnpm workspaces. The Rust workspace is managed by Cargo independently. The native addon is platform-specific; build it for the target OS/architecture with `pnpm native:build`. The Core package build output can include the matching binary under `dist/native`; do not reuse that artifact across platforms. Do not duplicate the existing CLI or MCP server in Rust.
+The `packages/native` selector and four `packages/native-*` binary packages are included in pnpm workspaces. The Rust workspace is managed by Cargo independently. `pnpm native:build` compiles for the current runner and writes the `.node` artifact only into its matching platform package. Core depends on the selector; do not copy or reuse a binary across platforms. Do not duplicate the existing CLI or MCP server in Rust.
 
 ## 3. Crate responsibilities
 
@@ -140,7 +140,7 @@ The TypeScript Core remains responsible for locking, revisions, backups, atomic 
 
 ## 8. NAPI-RS packaging
 
-- Publish a small `@agent-guardrail/native` package and platform-specific binary packages as needed by NAPI-RS packaging conventions.
+- Publish the `@agent-guardrail/native` selector and its platform-specific optional binary packages together at the same version.
 - Build and test supported targets in CI before publishing.
 - Start with the repository's existing Node.js 22 baseline.
 - Define the initial support matrix explicitly (Linux GNU x64, macOS x64/arm64, Windows x64); add other targets only when CI and release artifacts exist.
