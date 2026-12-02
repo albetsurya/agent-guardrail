@@ -3,7 +3,7 @@ name = "agent-guardrail-native"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-rust-version.workspace = true
+rust-version = "1.77"
 description = "NAPI-RS binding for the AgentGuardrail deterministic policy engine."
 
 [lib]
