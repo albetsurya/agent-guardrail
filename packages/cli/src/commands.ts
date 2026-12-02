@@ -360,7 +360,9 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
     });
   scope
     .command('approve [proposalId]')
-    .description('Approve draft scope or a pending scope-change proposal (requires interactive human confirmation in a TTY)')
+    .description(
+      'Approve draft scope or a pending scope-change proposal (requires interactive human confirmation in a TTY)',
+    )
     .option('--note <note>', 'Decision note')
     .option('--revision <n>', 'Expected revision/version')
     .option('--json', 'Output JSON')
@@ -368,10 +370,7 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
       if (!proposalId) {
         await handle(
           async () => {
-            await requireHumanConfirmation(
-              'Approve the current draft MVP scope?',
-              ctx.streams,
-            );
+            await requireHumanConfirmation('Approve the current draft MVP scope?', ctx.streams);
             const expectedVersion =
               options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision');
             return store().approveScope(true, expectedVersion);
@@ -382,10 +381,7 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
       }
       await handle(
         async () => {
-          await requireHumanConfirmation(
-            `Approve scope proposal ${proposalId}?`,
-            ctx.streams,
-          );
+          await requireHumanConfirmation(`Approve scope proposal ${proposalId}?`, ctx.streams);
           const expectedRevision =
             options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision');
           return store().decideScopeChange(proposalId, 'approved', true, options.note ?? '', expectedRevision);
