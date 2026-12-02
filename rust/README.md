@@ -4,13 +4,14 @@ This workspace is an adjunct to the existing TypeScript monorepo. It does not re
 
 ## Current phase
 
-M1 introduced `ag-domain`: versioned JSON DTOs, stable reason-code identifiers, and bounded structural validation. M2 adds `ag-policy`, a pure evaluator for scope proposal and approval preconditions. Node bindings, persistence, and an executable remain out of scope at this phase.
+M1 introduced `ag-domain`: versioned JSON DTOs, stable reason-code identifiers, and bounded structural validation. M2 adds `ag-policy`, a pure evaluator for scope proposal and approval preconditions. M3 adds a NAPI-RS binding crate at `bindings/node`; the TypeScript Core adapter and native package loader are not wired yet.
 
 ## Workspace
 
 - `crates/ag-domain`: I/O-free request/response contracts and input validation.
 - `crates/ag-policy`: deterministic scope/proposal evaluator depending on `ag-domain`.
-- Future M3: NAPI-RS binding and the existing TypeScript Core adapter.
+- `bindings/node`: NAPI-RS JSON-string boundary exposing `evaluate_policy` and `native_engine_info`.
+- Next integration slice: TypeScript Core adapter, native binary loader, and fail-closed load diagnostics.
 
 ## Contract boundary
 
@@ -27,6 +28,7 @@ From the repository root:
 ```sh
 cargo fmt --manifest-path rust/Cargo.toml --all -- --check
 cargo test --manifest-path rust/Cargo.toml --workspace
+cargo build --manifest-path rust/bindings/node/Cargo.toml --release
 ```
 
-The CI workflow runs formatting, Clippy, and tests on Ubuntu, macOS, and Windows. M1 domain foundation and the full repository checks passed in [GitHub Actions run](https://github.com/albetsurya/agent-guardrail/actions/runs/46782913246) at code commit `5068deb`. That run predates M2 and does not verify the new `ag-policy` crate. M2 currently adds 17 evaluator unit tests; rerun the workflow on the M2 commit before treating those tests as verified.
+The CI workflow runs formatting, Clippy, tests, and the NAPI native-library build on Ubuntu, macOS, and Windows. M2 and the existing TypeScript repository checks passed in [GitHub Actions run #208](https://github.com/albetsurya/agent-guardrail/actions/runs/46785224290) at commit `d1978dc`. That run predates the NAPI binding branch and does not verify M3. The NAPI binding must pass its own CI before it is treated as verified.
