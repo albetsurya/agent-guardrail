@@ -101,10 +101,13 @@ between repetitions. It measures shared JSON Schema validation alone, policy-onl
 evaluation for each engine, and end-to-end adapter calls. It writes raw batch-duration
 samples and summary statistics to `build/benchmark-results.json`.
 
-**Interpretation limits:** this first harness measures schema validation, policy-only
-evaluation, and end-to-end adapter calls as separate batch timings. It does not yet
-measure cold initialization, generate large policy/entity workloads, or produce
-per-request latency distributions. Its
+**Interpretation limits:** this first harness measures shared JSON Schema validation,
+engine evaluation without that shared validator, and end-to-end adapter calls as
+separate batch timings. The Cedar policy-only path still performs Cedar-native
+Context/Request schema checks; the OPA path still executes its Rego defensive guards.
+These engine-native checks are not semantically identical. It does not yet measure
+cold initialization, generate large policy/entity workloads, or produce per-request
+latency distributions. Its
 p50/p95/p99 values describe the distribution of batch durations, not individual
 request latency. Invalid request fixtures are rechecked by the correctness gate but
 are not benchmarked as policy evaluations. Results are diagnostic only and must not
