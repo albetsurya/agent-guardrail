@@ -26,6 +26,7 @@ import {
   utcNow,
   VerificationSchema,
 } from '../models.js';
+import { requireCoreTerminalApproval } from '../approval.js';
 import { BACKUP_DIR_NAME, COLLECTIONS, IDEMPOTENCY_FILE_NAME, LOCK_FILE_NAME, type StorageEngine } from '../storage.js';
 
 export type BriefEditableFields = Partial<
@@ -104,10 +105,8 @@ export class ProjectService {
     });
   }
 
-  async approveBrief(userConfirmed: boolean, expectedRevision?: number): Promise<Brief> {
-    if (!userConfirmed) {
-      throw new ApprovalRequiredError('Explicit human confirmation is required to approve the project brief.');
-    }
+  async approveBrief(expectedRevision?: number): Promise<Brief> {
+    await requireCoreTerminalApproval('Approve the current project brief?');
     return this.storage.withWriteLock(async () => {
       const current = await this.brief();
       if (expectedRevision !== undefined && current.revision !== expectedRevision) {
@@ -156,10 +155,8 @@ export class ProjectService {
     });
   }
 
-  async approveScope(userConfirmed: boolean, expectedVersion?: number): Promise<Scope> {
-    if (!userConfirmed) {
-      throw new ApprovalRequiredError('Explicit human confirmation is required to approve project scope.');
-    }
+  async approveScope(expectedVersion?: number): Promise<Scope> {
+    await requireCoreTerminalApproval('Approve the current MVP scope?');
     return this.storage.withWriteLock(async () => {
       const current = await this.scope();
       if (expectedVersion !== undefined && current.version !== expectedVersion) {
