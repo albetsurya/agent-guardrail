@@ -7,7 +7,7 @@
 
 use ag_domain::{
     validate_request, EvaluationOutcome, EvaluationRequest, EvaluationResponse, PolicyOperation,
-    ProposalStatus, ReasonCode, ScopeStatus, CONTRACT_VERSION, POLICY_VERSION,
+    ProposalStatus, ReasonCode, ScopeStatus,
 };
 
 /// Evaluate one normalized policy request without reading or mutating application state.
