@@ -1,6 +1,6 @@
 # Policy Engine Benchmark Protocol
 
-**Status:** Proposed measurement protocol; no benchmark results exist.  
+**Status:** Protocol proposed; an initial opt-in warm benchmark harness is implemented. No benchmark results have been collected.  
 **Applies to:** Cedar Rust authorizer vs OPA/Rego compiled to Wasm and embedded through `opa-wasm`.
 
 ## 1. Questions
@@ -108,3 +108,28 @@ Do not select an engine on latency alone. Include:
 - operational complexity and security boundary fit.
 
 A small synthetic fixture may not predict production performance. Treat differences smaller than run-to-run variance as inconclusive. No engine selection should be made until correctness parity, benchmark reproducibility, and operational trade-offs are reviewed together.
+
+
+## 8. Current harness coverage (partial)
+
+The current `--benchmark` runner is intentionally narrower than this protocol:
+
+- It gates timing on the complete 15-case correctness corpus.
+- It reuses initialized Cedar and OPA-Wasm instances and warms each valid case.
+- Defaults to 100,000 evaluations per sample and 10 repetitions.
+- Alternates engine order between repetitions.
+- Measures end-to-end adapter calls, including the shared JSON Schema validation.
+- Stores raw batch durations and summary statistics in `build/benchmark-results.json`.
+
+A sample is the elapsed duration of a batch of N calls. The reported p50/p95/p99 are
+percentiles across batch durations; they are **not** per-request latency percentiles.
+Invalid request cases are correctness-gated but excluded from policy evaluation timing.
+The initial output also does not isolate schema-validation cost, cold initialization,
+large policy/entity workloads, memory, or artifact size. Environment metadata is
+currently limited to OS, architecture, and available parallelism.
+
+Therefore, the current harness does not yet satisfy the full measurement/reporting
+protocol above. Do not publish its results as p95/p99 request latency or production
+capacity data. Follow-up work must add isolated validation/policy-only measurements,
+larger deterministic workloads, cold-start sampling, richer environment metadata,
+and memory/footprint collection before an engine decision.
