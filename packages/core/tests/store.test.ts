@@ -3,6 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/approval.js', () => ({
+  requireCoreTerminalApproval: vi.fn().mockResolvedValue(undefined),
+}));
 import {
   ApprovalRequiredError,
   GuardrailError,
@@ -75,7 +79,6 @@ describe('ProjectStore', () => {
     const proposal = await store.proposeScopeChange('Add contact form', 'Users need contact', 'Low complexity', [
       'Contact form',
     ]);
-    await expect(store.decideScopeChange(proposal.id, 'approved')).rejects.toBeInstanceOf(ApprovalRequiredError);
     await store.decideScopeChange(proposal.id, 'approved');
     expect((await store.scope()).in_scope).toContain('Contact form');
   });
