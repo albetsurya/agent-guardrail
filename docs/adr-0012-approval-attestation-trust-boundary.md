@@ -134,3 +134,19 @@ The MCP regression suite exercises the registered tools over a real child-proces
 The CLI integration suite verifies that non-TTY approval fails closed and that injected test streams marked as TTY cannot impersonate the Core process-owned terminal. The positive/negative human response path (`y/yes`, `n/no`, blank input, and EOF) is not currently automated in CI because Core deliberately reads the actual process-owned TTY rather than caller-injected streams. The implementation accepts only `y` or `yes`; all other answers and terminal closure fail closed. This is a documented test-coverage limitation, not a claim that those interactive cases have been exercised.
 
 The TypeScript workspace currently exposes the Core package and CLI/MCP adapters; it does not contain a separate TypeScript SDK package. The Rust/NAPI workspace is a distinct adapter/evaluator surface and does not expose the TypeScript project approval methods. Consequently, this step validates the public Core API, CLI, and MCP entry points, but does not claim that a separately published SDK or the NAPI adapter has an approval workflow.
+
+
+## Step 3 — policy, scope, and approval consistency audit
+
+The consistency review found and corrected two Core/Rust contract mismatches:
+
+1. The Rust evaluator requires an already-approved baseline scope before applying a scope-change proposal. The Core previously allowed an approval decision while the baseline scope was still draft and implicitly promoted that scope to approved. Core now loads the current scope under the write lock and rejects an `approved` proposal decision unless the baseline scope is already approved. Applying a proposal no longer changes the baseline scope's approval status.
+2. Rust domain validation bounds proposal deltas to 128 items, rejects blank items, and caps each item at 4096 UTF-8 bytes. The TypeScript `ScopeProposalSchema` now enforces the same limits, including UTF-8 byte length rather than JavaScript character count.
+
+Regression tests cover draft-scope rejection without changing proposal or scope state, successful application after baseline approval, blank and oversized delta rejection, the 128-item bound, and a multibyte UTF-8 boundary case.
+
+### Remaining consistency boundaries
+
+- The Rust evaluator remains a standalone deterministic policy component. The existing TypeScript Core scope-change path does not yet invoke it; wiring the Rust evaluator into the Core decision path is reserved for the dedicated integration step. No production authorization claim is made on the basis of Rust `ALLOW` today.
+- Core applies an approved proposal by writing the proposal record and then the scope record while holding the write lock. Each file write is atomic, but the pair is not a crash-atomic multi-file transaction. A process or host failure between the two writes can leave the proposal and scope out of sync. This remains a durability gap for the adversarial validation and transaction-design work; a write lock alone does not make multiple filesystem renames transactional.
+- The Rust contract validates normalized requests, while the Core remains the source of persisted state and human approval. The future integration must build evaluator inputs from freshly loaded canonical Core state under the same mutation boundary, bind the exact proposal and scope revisions, and treat `ALLOW` as policy clearance only—not as proof of approval authenticity or completed execution.
