@@ -63,7 +63,6 @@ jobs:
           echo "version<<EOF" >> "$GITHUB_OUTPUT"
           rustc --version --verbose >> "$GITHUB_OUTPUT"
           echo "EOF" >> "$GITHUB_OUTPUT"
-          echo "sha256=$(sha256sum Cargo.lock | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Check Rust formatting
         working-directory: experiments/policy-engine-comparison
@@ -105,13 +104,18 @@ jobs:
         working-directory: experiments/policy-engine-comparison
         run: cargo run --release -- build/policy.wasm --scale-check --scale-dir build/scale-workloads
 
+      - name: Capture generated Cargo.lock hash
+        id: cargo-lock
+        working-directory: experiments/policy-engine-comparison
+        run: echo "sha256=$(sha256sum Cargo.lock | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
       - name: Run opt-in warm benchmark
         if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
         working-directory: experiments/policy-engine-comparison
         env:
           RUSTC_VERSION: ${{ steps.rust-version.outputs.version }}
           OPA_VERSION: ${{ steps.opa-version.outputs.version }}
-          CARGO_LOCK_SHA256: ${{ steps.rust-version.outputs.sha256 }}
+          CARGO_LOCK_SHA256: ${{ steps.cargo-lock.outputs.sha256 }}
         run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations }}" --repetitions "${{ inputs.repetitions }}"
 
       - name: Upload benchmark results
