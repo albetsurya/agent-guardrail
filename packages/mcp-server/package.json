@@ -1,6 +1,6 @@
 {
   "name": "@agent-guardrail/mcp-server",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "license": "MIT",
   "description": "Official MCP SDK v2 stdio server (agent-guardrail-mcp) for AgentGuardrail.",
   "type": "module",
