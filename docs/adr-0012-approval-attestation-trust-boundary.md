@@ -119,7 +119,7 @@ The first Core API hardening slice is implemented on branch `feat/core-owned-app
 - Approved briefs cannot be edited in place through `saveBrief`; the Core service rejects the write instead of silently downgrading the approved record to draft. Approved scopes already reject in-place replacement.
 - Core domain tests mock the internal prompt boundary for state-transition and stale-revision cases. Separate integration regressions verify that non-TTY callers cannot approve a brief, scope, or scope proposal, and cannot erase persisted approved scope through destructive overwrite.
 
-This closes the specific caller-controlled boolean path. It does not provide cryptographic proof of human identity, defend against malicious code executing in the same process, or solve multi-user remote approval. Those remain explicit limitations and future work. The branch is awaiting review; no PR has been merged. The follow-up adversarial validation is tracked below, and the CI state for each commit must be checked independently before merge.
+This closes the specific caller-controlled boolean path. It does not provide cryptographic proof of human identity, defend against malicious code executing in the same process, or solve multi-user remote approval. Those remain explicit limitations and future work. The branch is awaiting review; no PR has been merged. The follow-up adversarial validation and Step 5 integration are recorded below. CI evidence is commit-specific and must be checked independently before merge.
 
 
 
@@ -147,7 +147,7 @@ Regression tests cover draft-scope rejection without changing proposal or scope 
 
 ### Remaining consistency boundaries
 
-- The Rust evaluator remains a standalone deterministic policy component. The existing TypeScript Core scope-change path does not yet invoke it; wiring the Rust evaluator into the Core decision path is reserved for the dedicated integration step. No production authorization claim is made on the basis of Rust `ALLOW` today.
+- At the time of this Step 3 review, the Rust evaluator was standalone. Step 5 subsequently integrated it through NAPI-RS into the TypeScript Core alignment service for scope-proposal creation and approved scope-change application only. The evaluator is not a general-purpose tool/action authorization gateway, and Rust `ALLOW` remains policy clearance—not approval authenticity, persistence success, or execution authorization.
 - Core applies an approved proposal by writing the proposal record and then the scope record while holding the write lock. Each file write is atomic, but the pair is not a crash-atomic multi-file transaction. A process or host failure between the two writes can leave the proposal and scope out of sync. This remains a durability gap for the adversarial validation and transaction-design work; a write lock alone does not make multiple filesystem renames transactional.
 - The Rust contract validates normalized requests, while the Core remains the source of persisted state and human approval. The future integration must build evaluator inputs from freshly loaded canonical Core state under the same mutation boundary, bind the exact proposal and scope revisions, and treat `ALLOW` as policy clearance only—not as proof of approval authenticity or completed execution.
 
