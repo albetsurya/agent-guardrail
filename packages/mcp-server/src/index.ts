@@ -91,7 +91,7 @@ function store(): ProjectStore {
 
 export function rejectMcpHumanApproval(action: string): never {
   throw new ApprovalRequiredError(
-    'MCP action "' + action + '" cannot approve human-governed changes. Use the interactive AgentGuardrail CLI to obtain explicit human approval.',
+    `MCP action "${action}" cannot approve human-governed changes. Use the interactive AgentGuardrail CLI to obtain explicit human approval.`,
   );
 }
 
