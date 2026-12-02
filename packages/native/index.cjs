@@ -16,7 +16,7 @@ function getPlatformKey() {
     } catch {
       glibc = false;
     }
-    return glibc ? 'linux-x64-gnu' : 'linux-x64-musl';
+    return process.arch === 'x64' && glibc ? 'linux-x64-gnu' : `linux-${process.arch}-${glibc ? 'gnu' : 'musl'}`;
   }
   return `${process.platform}-${process.arch}`;
 }
