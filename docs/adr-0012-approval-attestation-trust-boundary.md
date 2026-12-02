@@ -81,3 +81,29 @@ Do not put wall-clock expiry checks, signature key loading, persistent nonce sto
 - The TypeScript Core remains the initial authority for approval and persistence.
 - A future hybrid deployment may move the authority behind a remote control plane, but the self-hosted data plane must verify signed policy/approval material and define explicit offline behavior.
 - This proposal does not authorize a new cryptographic dependency, remote approval service, or change to the public MCP contract. Those require a separate implementation review and dependency decision.
+
+## Newly confirmed implementation gap
+
+A review of the current TypeScript Core found that the trust boundary is not yet enforced at the Core API:
+
+- `ProjectStore.approveBrief(userConfirmed: boolean)` forwards the boolean to `ProjectService.approveBrief`.
+- `ProjectStore.approveScope(userConfirmed: boolean)` forwards it to `ProjectService.approveScope`.
+- `ProjectStore.decideScopeChange(..., userConfirmed: boolean)` forwards it to `AlignmentService.decideScopeChange`.
+- Each service currently treats `true` as sufficient confirmation.
+- The CLI's normal kickoff path prompts in a TTY before passing `true`, while the MCP adapter rejects its approval actions. These are useful entry-point controls, but they do not protect direct callers of the Core API.
+
+This is a real API-level trust gap even though the Rust evaluator is pure and the MCP adapter blocks its own approval tools. A caller with direct access to `ProjectStore` can currently invoke the approval methods with `true` without going through the CLI prompt.
+
+### Required API migration before receipt implementation
+
+1. Remove caller-controlled boolean confirmation from the public Core approval methods and service contracts.
+2. Introduce a Core-owned approval operation that performs the configured interactive confirmation itself (or consumes an opaque, authority-issued approval handle); callers must not be able to construct a successful approval claim by setting fields.
+3. Keep MCP approval actions rejected unless a separately authenticated approval channel is designed and implemented.
+4. Preserve optimistic revision checks and perform approval state mutation under the existing write lock.
+5. Add regression tests proving direct boolean-based approval is no longer expressible/accepted, non-interactive approval fails closed, declined confirmation leaves canonical state unchanged, and the CLI's explicit confirmation path still works.
+6. Only after this API boundary is established, add signed or MACed receipts, binding, expiry, revocation, and atomic one-time consumption. Cryptographic receipts must not be used to disguise a still-public boolean trust boundary.
+
+### Trust assumption for the local MVP
+
+An in-process Core operation that reads from the actual process TTY is a workflow boundary, not a defense against arbitrary code execution in the same process or a compromised host. The local MVP must document that limitation. Stronger human identity assurance requires an independently authenticated approval surface or OS-backed identity mechanism; a signed receipt alone only authenticates the issuer.
+
