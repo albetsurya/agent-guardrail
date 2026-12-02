@@ -106,6 +106,15 @@ jobs:
         working-directory: experiments/policy-engine-comparison
         run: echo "sha256=$(sha256sum Cargo.lock | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
+      - name: Run PR scale benchmark
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'experiment/policy-engine-comparison'
+        working-directory: experiments/policy-engine-comparison
+        env:
+          RUSTC_VERSION: ${{ steps.rust-version.outputs.version }}
+          OPA_VERSION: ${{ steps.opa-version.outputs.version }}
+          CARGO_LOCK_SHA256: ${{ steps.cargo-lock.outputs.sha256 }}
+        run: cargo run --release -- build/policy.wasm --scale-benchmark --scale-dir build/scale-workloads --scale-iterations 10000 --repetitions 5
+
       - name: Run opt-in warm benchmark
         if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
         working-directory: experiments/policy-engine-comparison
@@ -116,7 +125,7 @@ jobs:
         run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations }}" --repetitions "${{ inputs.repetitions }}" --scale-benchmark --scale-dir build/scale-workloads --scale-iterations "${{ inputs.scale_iterations }}"
 
       - name: Upload benchmark results
-        if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_benchmark) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'experiment/policy-engine-comparison')
         uses: actions/upload-artifact@v4
         with:
           name: policy-engine-benchmark-results
