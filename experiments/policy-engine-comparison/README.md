@@ -56,7 +56,7 @@ It cannot yet establish:
 - policy update, signing, rollback, or revocation behavior;
 - approval transaction security or exactly-once execution.
 
-The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all cases. The opt-in warm benchmark is an initial diagnostic harness, not a complete performance benchmark. It currently lacks larger-scale policy/entity workloads, cold-start, memory, and binary/bundle-size measurements.
+The runner loads the Wasmtime engine, module, store, and OPA policy once, then reuses that policy instance across all cases. The opt-in warm benchmark is an initial diagnostic harness, not a complete performance benchmark. It records OPA Wasm module and benchmark executable byte sizes, but still lacks larger-scale policy/entity workloads, cold-start, process memory/RSS, and a complete deployment-footprint analysis.
 
 ## Security and interpretation notes
 
@@ -73,21 +73,15 @@ Cedar may offer a more direct fit for a Rust-first authorization PDP because its
 
 ## Latest correctness and CI validation
 
-The latest comparison and repository CI runs completed successfully on commit
-`d5777416657500c5031897849ad15d9fd9c26465`:
+The latest repository CI and policy comparison checks completed successfully on commit
+`dcf125e397738cfeb41a0182f396663b91817189`:
 
-- [Policy Engine Comparison Spike #101](https://github.com/albetsurya/agent-guardrail/actions/runs/46819337566) — passed.
-- [Policy Engine Comparison Spike #100](https://github.com/albetsurya/agent-guardrail/actions/runs/46819331514) — passed.
-- [Repository CI #46819337573](https://github.com/albetsurya/agent-guardrail/actions/runs/46819337573) — Ubuntu, Windows, and macOS passed.
-- [Repository CI #46819331513](https://github.com/albetsurya/agent-guardrail/actions/runs/46819331513) — Ubuntu, Windows, and macOS passed.
-- All 15 shared comparison cases passed: eight policy outcomes and seven malformed-request cases.
-- Cedar rejected the malformed context and entity probes.
-- The undefined OPA entrypoint was rejected as a non-decision.
-- Rust formatting, Rego validation, and OPA bundle build passed.
+- [Repository CI #435](https://github.com/albetsurya/agent-guardrail/actions/runs/46827096922) — Ubuntu, Windows, and macOS passed.
+- [Policy Engine Comparison Spike #130](https://github.com/albetsurya/agent-guardrail/actions/runs/46827096975) — Rego validation, OPA bundle build, and all 15 shared comparison cases passed.
+- The opt-in warm benchmark and artifact upload were skipped in this CI run.
+- Benchmark metadata capture is now exercised by the workflow, but fresh performance measurements have not been produced by this run.
 
-The correctness result establishes parity only for this synthetic fixture corpus. It does
-not select Cedar or OPA-Wasm, establish production performance, authenticate delegation,
-or prove Gateway enforcement. The warm benchmark evidence is now available from [Run #114](https://github.com/albetsurya/agent-guardrail/actions/runs/46824437980), tested on `1b503dd3d826808236c5349dd85b3202ae2a49fb`. All 15 correctness cases passed and the opt-in warm benchmark plus artifact upload completed. The initial result shows OPA-Wasm about 2.35× faster on policy-only means and 2.27× faster end-to-end across eight valid synthetic fixture cases. Full measurements and limitations are documented in [BENCHMARK_RESULTS_RUN_114.md](BENCHMARK_RESULTS_RUN_114.md). This is diagnostic evidence only; the next gate is larger deterministic workloads, cold-start, memory/footprint, and controlled repeatability.
+The latest warm benchmark evidence remains [Run #114](https://github.com/albetsurya/agent-guardrail/actions/runs/46824437980), tested on `1b503dd3d826808236c5349dd85b3202ae2a49fb`. All 15 correctness cases passed and the opt-in warm benchmark plus artifact upload completed. The initial result shows OPA-Wasm about 2.35× faster on policy-only means and 2.27× faster end-to-end across eight valid synthetic fixture cases. Full measurements and limitations are documented in [BENCHMARK_RESULTS_RUN_114.md](BENCHMARK_RESULTS_RUN_114.md). This is diagnostic evidence only; the next gate is larger deterministic workloads, cold-start, memory/footprint, and controlled repeatability.
 
 ## Warm benchmark runner
 
