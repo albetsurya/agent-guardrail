@@ -506,34 +506,34 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(await store.listHandoffs(1)).toHaveLength(1);
   });
 
-  it('deduplicates replayed writes via idempotency keys and rejects blank keys', async () => {
-    const first = await store.withIdempotency('create_task', 'retry-key-1', () =>
-      store.createTask({
-        title: 'Idempotent task',
-        objective: 'Created once',
-        acceptanceCriteria: ['Single task exists'],
-        verificationPlan: ['List tasks'],
-      }),
+  it('deduplicates identical idempotent writes and rejects blank keys', async () => {
+    const request = {
+      title: 'Idempotent task',
+      objective: 'Created once',
+      acceptanceCriteria: ['Single task exists'],
+      verificationPlan: ['List tasks'],
+    };
+    const first = await store.withIdempotency('create_task', 'retry-key-1', request, () =>
+      store.createTask(request),
     );
-    const second = await store.withIdempotency('create_task', 'retry-key-1', () =>
-      store.createTask({
-        title: 'Duplicate task',
-        objective: 'Should not create',
-        acceptanceCriteria: ['Should not exist'],
-        verificationPlan: ['List tasks'],
-      }),
+    const second = await store.withIdempotency('create_task', 'retry-key-1', request, () =>
+      store.createTask(request),
     );
     expect(second.id).toBe(first.id);
     expect(await store.listTasks()).toHaveLength(1);
 
     await expect(
-      store.withIdempotency('create_task', '   ', () =>
-        store.createTask({
-          title: 'Invalid key',
-          objective: 'Rejected',
-          acceptanceCriteria: ['Rejected'],
-          verificationPlan: ['Rejected'],
-        }),
+      store.withIdempotency(
+        'create_task',
+        '   ',
+        { title: 'Invalid key' },
+        () =>
+          store.createTask({
+            title: 'Invalid key',
+            objective: 'Rejected',
+            acceptanceCriteria: ['Rejected'],
+            verificationPlan: ['Rejected'],
+          }),
       ),
     ).rejects.toBeInstanceOf(ValidationError);
   });
@@ -543,14 +543,14 @@ describe('Phase 1 Domain Core & Hardening', () => {
     const malformed = '{"create_task:broken": ';
     await writeFile(idempotencyPath, malformed, 'utf8');
 
-    await expect(store.withIdempotency('create_task', 'broken', async () => 'should not run')).rejects.toBeInstanceOf(
+    await expect(store.withIdempotency('create_task', 'broken', {}, async () => 'should not run')).rejects.toBeInstanceOf(
       CorruptStateError,
     );
     expect(await readFile(idempotencyPath, 'utf8')).toBe(malformed);
 
     await writeFile(idempotencyPath, '[]', 'utf8');
     await expect(
-      store.withIdempotency('create_task', 'array-state', async () => 'should not run'),
+      store.withIdempotency('create_task', 'array-state', {}, async () => 'should not run'),
     ).rejects.toBeInstanceOf(CorruptStateError);
     expect(await readFile(idempotencyPath, 'utf8')).toBe('[]');
 
