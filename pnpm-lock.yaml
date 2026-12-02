@@ -42,6 +42,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@agent-guardrail/native':
+        specifier: workspace:*
+        version: link:../native
       zod:
         specifier: ^4.0.0
         version: 4.6.7
@@ -55,6 +58,8 @@ importers:
       vitest:
         specifier: ^4.0.0
         version: 4.1.12(@types/node@22.20.7)(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15))
+
+  packages/native: {}
 
   packages/mcp-server:
     dependencies:
