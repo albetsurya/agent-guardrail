@@ -1,6 +1,7 @@
 export * from './errors.js';
 export * from './graph.js';
 export * from './models.js';
+export * from './native-policy-engine.js';
 export * from './services/alignment-service.js';
 export * from './services/audit-service.js';
 export * from './services/decision-service.js';
@@ -11,4 +12,3 @@ export * from './services/session-service.js';
 export * from './services/verification-service.js';
 export * from './storage.js';
 export * from './store.js';
-export * from './native-policy-engine.js';
