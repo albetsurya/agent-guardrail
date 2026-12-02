@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ApprovalRequiredError, ProjectStore } from '../src/index.js';
+import { ApprovalRequiredError, ProjectStore, RevisionConflictError } from '../src/index.js';
 
 describe('Core approval boundary', () => {
   let root: string | undefined;
@@ -35,6 +35,19 @@ describe('Core approval boundary', () => {
     await expect(
       store.decideScopeChange(proposal.id, 'approved', 'Agent requested approval', proposal.revision),
     ).rejects.toBeInstanceOf(ApprovalRequiredError);
+
+    // Legacy positional booleans must never be interpreted as human authorization.
+    // At runtime they land in the new revision/note positions and fail closed.
+    await expect(store.approveBrief(true as unknown as number)).rejects.toBeInstanceOf(RevisionConflictError);
+    await expect(store.approveScope(true as unknown as number)).rejects.toBeInstanceOf(RevisionConflictError);
+    await expect(
+      store.decideScopeChange(
+        proposal.id,
+        'approved',
+        true as unknown as string,
+        'legacy-note' as unknown as number,
+      ),
+    ).rejects.toBeInstanceOf(RevisionConflictError);
 
     expect((await store.brief()).status).toBe('draft');
     expect((await store.scope()).status).toBe('draft');
