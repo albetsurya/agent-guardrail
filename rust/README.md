@@ -4,14 +4,15 @@ This workspace is an adjunct to the existing TypeScript monorepo. It does not re
 
 ## Current phase
 
-M1 introduced `ag-domain`: versioned JSON DTOs, stable reason-code identifiers, and bounded structural validation. M2 adds `ag-policy`, a pure evaluator for scope proposal and approval preconditions. M3 adds a NAPI-RS binding crate at `bindings/node`; the TypeScript Core adapter and native package loader are not wired yet.
+M1 introduced `ag-domain`: versioned JSON DTOs, stable reason-code identifiers, and bounded structural validation. M2 adds `ag-policy`, a pure evaluator for scope proposal and approval preconditions. M3 adds a NAPI-RS binding crate at `bindings/node`; the TypeScript Core adapter and native package loader are now present; Core services do not yet route production decisions through them.
 
 ## Workspace
 
 - `crates/ag-domain`: I/O-free request/response contracts and input validation.
 - `crates/ag-policy`: deterministic scope/proposal evaluator depending on `ag-domain`.
 - `bindings/node`: NAPI-RS JSON-string boundary exposing `evaluate_policy` and `native_engine_info` (native binding MSRV: Rust 1.77; pure domain/policy crates retain workspace MSRV 1.75).
-- Next integration slice: TypeScript Core adapter, native binary loader, and fail-closed load diagnostics.
+- `packages/native`: platform binary loader and build script; fails closed if the compiled binary is absent.
+- `packages/core/src/native-policy-engine.ts`: typed adapter and `PolicyEnginePort`; it is available for integration but is not yet the default evaluator for existing services.
 
 ## Contract boundary
 
@@ -31,4 +32,4 @@ cargo test --manifest-path rust/Cargo.toml --workspace
 cargo build --manifest-path rust/bindings/node/Cargo.toml --release
 ```
 
-The CI workflow runs formatting, Clippy, tests, and the NAPI native-library build on Ubuntu, macOS, and Windows. M2 and the existing TypeScript repository checks passed in [GitHub Actions run #208](https://github.com/albetsurya/agent-guardrail/actions/runs/46785224290) at commit `d1978dc`. That run predates the NAPI binding branch and does not verify M3. The NAPI binding must pass its own CI before it is treated as verified.
+The CI workflow runs formatting, Clippy, tests, and the NAPI native-library build on Ubuntu, macOS, and Windows. M2 and the existing TypeScript repository checks passed in [GitHub Actions run #208](https://github.com/albetsurya/agent-guardrail/actions/runs/46785224290) at commit `d1978dc`. That run predates the NAPI binding branch and does not verify M3. M3 binding, adapter, and native binary smoke tests are verified by [GitHub Actions run #229](https://github.com/albetsurya/agent-guardrail/actions/runs/46786297325). The adapter is not yet wired into the scope-change application service; that integration needs its own security and compatibility review.
