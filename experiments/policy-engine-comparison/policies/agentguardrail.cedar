@@ -4,8 +4,11 @@ permit(
     resource == Calendar::"team-calendar"
 )
 when {
-    !(context has delegatedSubjectId) ||
-    context.delegatedSubjectId == "alice"
+    context.tenant == "org-demo" &&
+    (
+        !(context has delegatedSubjectId) ||
+        context.delegatedSubjectId == "alice"
+    )
 };
 
 permit(
