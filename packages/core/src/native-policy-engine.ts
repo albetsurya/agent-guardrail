@@ -17,6 +17,7 @@ interface NativePolicyModule {
 function loadNativeEngine(): NativePolicyModule {
   try {
     const candidates = [
+      path.resolve(moduleDirectory, './native/index.js'),
       path.resolve(moduleDirectory, '../../native/index.js'),
       path.resolve(moduleDirectory, '../../../packages/native/index.js'),
     ];
