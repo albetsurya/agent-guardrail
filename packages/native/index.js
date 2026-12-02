@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const nativePath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'agent_guardrail_native.node');
