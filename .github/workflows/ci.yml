@@ -66,6 +66,9 @@ jobs:
       - name: Build workspace
         run: pnpm build
 
+      - name: Smoke test NAPI native module
+        run: pnpm native:smoke
+
       - name: Verify release readiness & npm pack tarballs
         if: matrix.os == 'ubuntu-latest'
         run: pnpm verify:release
