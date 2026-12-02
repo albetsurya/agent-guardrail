@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Hardened Core-owned approval boundaries and MCP idempotency request binding. Idempotency retention is bounded; it is not a permanent one-time nonce ledger.
 
 ### Notes
-- Public npm packages do not yet provision the private native workspace package. Rust-enabled public distribution remains pending platform-specific native packages or an equivalent install mechanism.
+- The Core tarball stages the native binary built for the packaging host, and release verification checks that it is present. Cross-platform public distribution remains pending platform-specific native packages or an equivalent install mechanism.
 
 ## [0.1.3] - 2026-12-01
 
