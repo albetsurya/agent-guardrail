@@ -46,9 +46,11 @@ MCP server command configuration across hosts:
 ```bash
 pnpm install --frozen-lockfile
 pnpm build
+pnpm native:build
+pnpm native:smoke
 ```
 
-Then replace `"npx", ["-y", "@agent-guardrail/mcp-server"]` with `"node", ["/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"]`.
+Then replace `"npx", ["-y", "@agent-guardrail/mcp-server"]` with `"node", ["/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"]`. The native addon must be built for the local OS/architecture; do not copy a `.node` binary from another platform. This is a development-from-checkout workflow, not proof that public npm packages currently install the native addon.
 
 ## Claude Code
 
@@ -71,6 +73,8 @@ A native plugin uses `.antigravity-plugin/plugin.json` and may include `mcp_conf
 Configure the local server under `mcp.servers` in `opencode.json`/`opencode.jsonc`, using `type: "local"`, `command: ["npx", "-y", "@agent-guardrail/mcp-server"]`, `cwd: "."`, and `environment.AGENT_GUARDRAIL_ROOT: "."`. Install Skills under `.opencode/skills/<skill-id>/SKILL.md`. See `adapters/opencode/opencode.json`.
 
 ## Important limitations
+
+- The Rust-backed Core path currently requires a matching native addon built from the repository checkout. The published Core package does not yet provision a public platform-specific native dependency; npm-only consumers should not assume Rust evaluation is available.
 
 - MCP gives agents access to AgentGuardrail state and controlled operations; it does not intercept every file edit or terminal action performed by every host.
 - Native hooks differ by host and must be verified separately.
