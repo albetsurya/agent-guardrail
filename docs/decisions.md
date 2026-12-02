@@ -44,7 +44,7 @@ Adopt optional quality-filter skills (`anti-slop-code` and `anti-slop-copywritin
 
 ## ADR-0008 — Rust as a pure policy-evaluation subsystem
 
-**Status:** Accepted; M1 domain foundation added, verification pending
+**Status:** Accepted; M1 domain foundation implemented and CI-verified
 
 Add a Rust workspace as an adjunct to the existing TypeScript product. Rust owns deterministic evaluation of versioned, normalized policy requests only. The existing TypeScript Core remains the application orchestrator and owner of project state, filesystem persistence, approval workflow, audit persistence, and compatibility contracts. Rust does not infer natural-language intent, execute actions, or provide a universal sandbox. See [Rust Engine PRD](rust-engine-prd.md) and [Technical Architecture](rust-engine-architecture.md).
 
@@ -62,7 +62,7 @@ Keep `agent-guard` as the sole user-facing CLI. Add a policy-oriented command gr
 
 ## ADR-0011 — Rust workspace inside the existing monorepo
 
-**Status:** Accepted; M1 workspace scaffold added, verification pending
+**Status:** Accepted; M1 workspace scaffold implemented and CI-verified
 
 Keep `packages/core`, `packages/cli`, and `packages/mcp-server` intact. Add a Cargo workspace under `rust/` and a Node package under `packages/native/`. The pnpm workspace remains responsible for JavaScript packages; Cargo manages Rust crates independently. The canonical project state remains JSON/Markdown under `.agentguardrail/`.
 
