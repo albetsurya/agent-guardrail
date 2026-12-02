@@ -86,7 +86,7 @@ Keep the number of repetitions and evaluations per sample identical across engin
 - [x] Cedar loads a distinct generated policy set for each workload size.
 - [x] No policy engine is benchmarked against a lookup-based shortcut while the other evaluates N independent rules.
 - [x] Results are explicitly described as synthetic policy-count scaling, not production capacity.
-- [x] Opt-in warm scale benchmark executed successfully in PR CI (Run #180; results documented below). Independent review of the methodology and interpretation remains a follow-up.
+- [x] PR scale benchmark executed successfully in Runs #188 and #190; the separate opt-in warm benchmark remains skipped in PR CI. Independent review of the methodology and interpretation remains a follow-up.
 
 ## 7. Executed benchmark results
 
@@ -140,6 +140,40 @@ Do not sum these into a single cold-start claim: this harness measures selected 
 - No cold process startup, RSS/peak memory, concurrent load, policy update cost, realistic entity/context graph, or production-shaped policy complexity was measured.
 - Cedar's policy-only path includes Cedar-native Context/Request schema checks, while OPA executes Rego defensive guards; their internal validation paths are not identical.
 - This result supports continuing OPA-Wasm evaluation for warm throughput at larger rule counts. It does **not** decide the engine architecture by itself; policy authoring, diagnostics, operational footprint, runtime isolation, distribution/signing, startup behavior, and security boundary fit still require evaluation.
+
+### Same-commit replication — Run #190
+
+**Status:** Completed successfully on 2026-12-02 against the documentation commit `1ca4c0ac7ed1883f2d85b69fbbecdff1910ceb23`. GitHub Actions run [46869136173](https://github.com/albetsurya/agent-guardrail/actions/runs/46869136173); artifact `policy-engine-benchmark-results`, ID `15597899674`, SHA-256 `79994a6c1c21a107dbb29c8e7fd361bace967ad1a438afa6b3375cae7e141b5b`. The fixture corpus, all 21 scale correctness decisions, per-size Rego compilation, scale benchmark, and artifact upload succeeded. This was a repeat benchmark on the same source commit, not a code change.
+
+The methodology and environment settings matched Run #188: Linux x86_64 hosted runner, four reported parallelism slots, Rust `1.100.1`, OPA CLI `1.23.0`, 1,000 warmups per case, 10,000 evaluations per sample, five repetitions, and seven cases per workload.
+
+#### Warm evaluation summary
+
+Arithmetic means across seven cases; throughput is the arithmetic mean of per-case throughput values.
+
+| Policies | Cedar policy-only | OPA-Wasm policy-only | OPA advantage | Cedar end-to-end | OPA-Wasm end-to-end |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 17.39 µs/op (57,494 ops/s) | 4.56 µs/op (219,203 ops/s) | 3.81× | 17.76 µs/op (56,306 ops/s) | 4.82 µs/op (207,377 ops/s) |
+| 100 | 88.58 µs/op (11,289 ops/s) | 12.75 µs/op (78,405 ops/s) | 6.95× | 88.93 µs/op (11,245 ops/s) | 13.15 µs/op (76,073 ops/s) |
+| 1,000 | 807.26 µs/op (1,239 ops/s) | 100.34 µs/op (9,966 ops/s) | 8.04× | 808.06 µs/op (1,238 ops/s) | 101.54 µs/op (9,848 ops/s) |
+
+OPA-Wasm was faster in all seven request cases at all three policy counts. The policy-only per-case speedup range was 3.75×–3.89× at 10 rules, 6.84×–7.07× at 100 rules, and 7.98×–8.11× at 1,000 rules.
+
+#### Construction measurements
+
+| Policies | Cedar parse | Wasm read | Wasmtime engine create | Wasm module compile | OPA runtime init | OPA policy data init |
+|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 0.305 ms | 0.026 ms | 0.015 ms | 62.774 ms | 0.225 ms | 0.011 ms |
+| 100 | 1.635 ms | 0.024 ms | 0.021 ms | 50.562 ms | 0.176 ms | 0.006 ms |
+| 1,000 | 18.573 ms | 0.058 ms | 0.024 ms | 191.468 ms | 0.229 ms | 0.007 ms |
+
+OPA CLI Rego-to-Wasm compilation is separately recorded in each workload manifest at 21.644 ms, 39.XXX ms, and 158.XXX ms for 10, 100, and 1,000 rules respectively. This is a build-time measurement, not runtime module loading.
+
+#### Replication interpretation
+
+The same-commit repeat preserves the qualitative result—OPA-Wasm wins every tested case—but the measured speedup is higher than Run #188 at all three scales (3.81× vs 3.52×; 6.95× vs 5.38×; 8.04× vs 5.89×). Cedar means also increased materially at 100 and 1,000 rules, while OPA-Wasm means changed less. These differences demonstrate meaningful hosted-runner/sample variability and make it inappropriate to publish one run as a stable performance ratio.
+
+Use Run #188 and Run #190 together as two observations, not as a pooled production estimate. A controlled runner with recorded CPU/RAM/kernel, more independent repetitions, and request-level timing is still required. All previous limitations remain: synthetic simple predicates, batch-derived percentiles, no cold process startup, RSS, concurrency, policy update cost, or production-shaped entity/context graph.
 
 ## 8. Known limitations
 
