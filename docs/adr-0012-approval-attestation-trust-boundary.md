@@ -150,3 +150,21 @@ Regression tests cover draft-scope rejection without changing proposal or scope 
 - The Rust evaluator remains a standalone deterministic policy component. The existing TypeScript Core scope-change path does not yet invoke it; wiring the Rust evaluator into the Core decision path is reserved for the dedicated integration step. No production authorization claim is made on the basis of Rust `ALLOW` today.
 - Core applies an approved proposal by writing the proposal record and then the scope record while holding the write lock. Each file write is atomic, but the pair is not a crash-atomic multi-file transaction. A process or host failure between the two writes can leave the proposal and scope out of sync. This remains a durability gap for the adversarial validation and transaction-design work; a write lock alone does not make multiple filesystem renames transactional.
 - The Rust contract validates normalized requests, while the Core remains the source of persisted state and human approval. The future integration must build evaluator inputs from freshly loaded canonical Core state under the same mutation boundary, bind the exact proposal and scope revisions, and treat `ALLOW` as policy clearance only—not as proof of approval authenticity or completed execution.
+
+
+## Step 4 — adversarial validation
+
+The adversarial review identified an idempotency replay weakness in the MCP write wrapper: a previously used key returned its cached result even when a caller reused that key with different parameters. Idempotency records now bind the key to a SHA-256 hash of a recursively key-sorted request payload. An exact retry returns the original result; a changed payload is rejected before the operation executes. Legacy cache entries without a request hash fail closed and require a fresh key.
+
+The MCP stdio regression suite exercises changed-payload key reuse. Core regression tests race two approval attempts for the same pending proposal and verify that exactly one succeeds, the scope delta is applied once, and a completed proposal cannot be approved again. Canonical key sorting also ensures semantically identical JSON objects with different property order produce the same request hash.
+
+### Adversarial coverage and limits
+
+- **Replay:** covered for MCP idempotency-key reuse with changed parameters and for repeated scope-proposal decisions.
+- **TOCTOU / concurrent mutation:** the proposal decision path reads the current proposal and scope, obtains Core terminal approval, and commits while retaining the same cross-process write lock. The concurrency regression verifies serialized duplicate approval attempts. This only coordinates cooperating AgentGuardrail writers; it does not defend against hostile same-user filesystem mutation.
+- **Parameter manipulation:** MCP decision routes remain unable to approve or apply a proposal. The Core applies the persisted proposal delta rather than accepting a caller-supplied delta at decision time. The Rust evaluator remains a pure consistency checker and is not yet wired into Core; its `ALLOW` result must not be treated as an approval receipt or execution authorization.
+- **Privilege escalation:** the existing Core/MCP boundary rejects caller-supplied approval claims and does not expose approval through MCP. This is workflow authorization, not OS-level identity isolation.
+- **Crash consistency:** not closed in this step. Scope proposal and scope state are still two separately atomic file writes, so a process crash between them can leave inconsistent records. A journaled/recoverable transaction or a single atomic aggregate record is required before claiming crash-atomicity.
+- **Hostile filesystem races:** path-based Node.js checks and the cooperative lock do not eliminate races against another process running as the same OS user. The product remains explicitly not an OS sandbox.
+
+No claim is made that replay protection, cryptographic human identity, remote approval, crash-atomic multi-file transactions, or universal execution enforcement is solved by this step.
