@@ -381,7 +381,7 @@ mod tests {
         input.approval = Some(approval);
         let result = evaluate(&input);
         assert_eq!(result.outcome, EvaluationOutcome::Deny);
-        assert_eq!(result.reason_code, ReasonCode::ApprovalContextMismatch);
+        assert_eq!(result.reason_code, ReasonCode::StaleScopeRevision);
     }
 
     #[test]
