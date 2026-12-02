@@ -15,8 +15,5 @@
     "index.js",
     "index.d.ts",
     "agent_guardrail_native.node"
-  ],
-  "scripts": {
-    "build": "node ../../scripts/build-native.mjs"
-  }
+  ]
 }
