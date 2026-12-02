@@ -130,6 +130,5 @@ currently limited to OS, architecture, and available parallelism.
 
 Therefore, the current harness does not yet satisfy the full measurement/reporting
 protocol above. Do not publish its results as p95/p99 request latency or production
-capacity data. Follow-up work must add isolated validation/policy-only measurements,
-larger deterministic workloads, cold-start sampling, richer environment metadata,
-and memory/footprint collection before an engine decision.
+capacity data. Follow-up work must add larger deterministic workloads, cold-start sampling, richer
+environment metadata, and memory/footprint collection before an engine decision.
