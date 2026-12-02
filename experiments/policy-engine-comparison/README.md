@@ -97,13 +97,14 @@ cargo run --release -- build/policy.wasm --benchmark \
 
 The runner rechecks the complete correctness corpus before timing, warms each valid
 case, reuses the initialized Cedar and OPA-Wasm instances, and alternates engine order
-between repetitions. It writes raw batch-duration samples and summary statistics to
-`build/benchmark-results.json`.
+between repetitions. It measures shared JSON Schema validation alone, policy-only
+evaluation for each engine, and end-to-end adapter calls. It writes raw batch-duration
+samples and summary statistics to `build/benchmark-results.json`.
 
-**Interpretation limits:** this first harness measures end-to-end adapter calls for
-each valid fixture, including shared JSON Schema validation. It does not yet isolate
-schema-validation cost from policy-only cost, measure cold initialization, generate
-large policy/entity workloads, or produce per-request latency distributions. Its
+**Interpretation limits:** this first harness measures schema validation, policy-only
+evaluation, and end-to-end adapter calls as separate batch timings. It does not yet
+measure cold initialization, generate large policy/entity workloads, or produce
+per-request latency distributions. Its
 p50/p95/p99 values describe the distribution of batch durations, not individual
 request latency. Invalid request fixtures are rechecked by the correctness gate but
 are not benchmarked as policy evaluations. Results are diagnostic only and must not
