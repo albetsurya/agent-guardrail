@@ -10,6 +10,22 @@ on:
       - "experiments/policy-engine-comparison/**"
       - ".github/workflows/policy-engine-spike.yml"
   workflow_dispatch:
+    inputs:
+      run_benchmark:
+        description: "Run the opt-in warm benchmark after correctness checks"
+        required: false
+        type: boolean
+        default: false
+      iterations:
+        description: "Evaluations per benchmark sample"
+        required: false
+        type: number
+        default: 100000
+      repetitions:
+        description: "Independent benchmark repetitions"
+        required: false
+        type: number
+        default: 10
 
 permissions:
   contents: read
@@ -49,3 +65,16 @@ jobs:
       - name: Compare Cedar and OPA-Wasm decisions
         working-directory: experiments/policy-engine-comparison
         run: cargo run --release -- build/policy.wasm
+
+      - name: Run opt-in warm benchmark
+        if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
+        working-directory: experiments/policy-engine-comparison
+        run: cargo run --release -- build/policy.wasm --benchmark --iterations "${{ inputs.iterations }}" --repetitions "${{ inputs.repetitions }}"
+
+      - name: Upload benchmark results
+        if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: policy-engine-benchmark-results
+          path: experiments/policy-engine-comparison/build/benchmark-results.json
+          if-no-files-found: error
