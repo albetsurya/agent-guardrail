@@ -46,7 +46,6 @@ export class AlignmentService {
     note = '',
     expectedRevision?: number,
   ): Promise<ScopeProposal> {
-    await requireCoreTerminalApproval(`Confirm ${decision} for scope proposal ${proposalId}?`);
     return this.storage.withWriteLock(async () => {
       const targetPath = this.storage.collectionPath('proposals', proposalId);
       const proposal = await this.storage.readJson(targetPath, ScopeProposalSchema);
@@ -56,6 +55,9 @@ export class AlignmentService {
       if (proposal.status !== 'pending_approval') {
         throw new GuardrailError('Only pending proposals can be decided.', 'INVALID_STATE');
       }
+      await requireCoreTerminalApproval(
+        `Confirm ${decision} for proposal ${proposal.id} revision ${proposal.revision}?\nTitle: ${proposal.title}\nReason: ${proposal.reason}\nImpact: ${proposal.impact}\nProposed delta: ${proposal.proposed_delta.join('; ')}`,
+      );
       const updated = ScopeProposalSchema.parse({
         ...proposal,
         status: decision,
