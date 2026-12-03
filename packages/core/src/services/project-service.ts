@@ -1,5 +1,6 @@
 import { lstat, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { requireCoreTerminalApproval } from '../approval.js';
 import {
   ApprovalRequiredError,
   CorruptStateError,
@@ -56,7 +57,10 @@ export class ProjectService {
             'INVALID_STATE',
           );
         }
-        if (overwrite) {
+        if (overwrite && entries.length > 0) {
+          await requireCoreTerminalApproval(
+            `Destructively overwrite the existing AgentGuardrail project with "${name}"?\nExisting state entries to be removed: ${entries.join(', ')}`,
+          );
           await Promise.all(
             entries.map((entry) => rm(path.join(this.storage.stateRoot, entry), { recursive: true, force: true })),
           );
@@ -92,6 +96,11 @@ export class ProjectService {
       if (expectedRevision !== undefined && current.revision !== expectedRevision) {
         throw new RevisionConflictError('brief', expectedRevision, current.revision);
       }
+      if (current.status === 'approved') {
+        throw new ApprovalRequiredError(
+          'Approved brief cannot be edited in place. Create a governed change proposal and obtain human approval.',
+        );
+      }
       const updated = BriefSchema.parse({
         ...current,
         ...fields,
@@ -104,15 +113,15 @@ export class ProjectService {
     });
   }
 
-  async approveBrief(userConfirmed: boolean, expectedRevision?: number): Promise<Brief> {
-    if (!userConfirmed) {
-      throw new ApprovalRequiredError('Explicit human confirmation is required to approve the project brief.');
-    }
+  async approveBrief(expectedRevision?: number): Promise<Brief> {
     return this.storage.withWriteLock(async () => {
       const current = await this.brief();
       if (expectedRevision !== undefined && current.revision !== expectedRevision) {
         throw new RevisionConflictError('brief', expectedRevision, current.revision);
       }
+      await requireCoreTerminalApproval(
+        `Approve brief revision ${current.revision}?\nOutcome: ${current.outcome}\nTarget user: ${current.target_user}\nProblem: ${current.problem}`,
+      );
       if (!current.outcome.trim() || !current.target_user.trim() || !current.problem.trim()) {
         throw new ValidationError('Brief needs an outcome, target user, and problem before approval.');
       }
@@ -156,15 +165,15 @@ export class ProjectService {
     });
   }
 
-  async approveScope(userConfirmed: boolean, expectedVersion?: number): Promise<Scope> {
-    if (!userConfirmed) {
-      throw new ApprovalRequiredError('Explicit human confirmation is required to approve project scope.');
-    }
+  async approveScope(expectedVersion?: number): Promise<Scope> {
     return this.storage.withWriteLock(async () => {
       const current = await this.scope();
       if (expectedVersion !== undefined && current.version !== expectedVersion) {
         throw new RevisionConflictError('scope', expectedVersion, current.version);
       }
+      await requireCoreTerminalApproval(
+        `Approve MVP scope version ${current.version}?\nIn scope: ${current.in_scope.join('; ')}\nNon-goals: ${current.non_goals.join('; ')}\nDeferred: ${current.deferred.join('; ')}`,
+      );
       if (current.in_scope.length === 0) {
         throw new ValidationError('Add at least one MVP scope item before approving scope.');
       }

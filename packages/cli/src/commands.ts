@@ -11,7 +11,7 @@ import {
   type Verification,
 } from '@agent-guardrail/core';
 import { Command, CommanderError } from 'commander';
-import { type InteractiveStreams, requireHumanConfirmation, runInteractiveKickoff } from './interactive.js';
+import { type InteractiveStreams, runInteractiveKickoff } from './interactive.js';
 import {
   exitCodeForDoctor,
   exitCodeForError,
@@ -271,10 +271,9 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
     .action(async (options) => {
       await handle(
         async () => {
-          await requireHumanConfirmation('Approve the current project brief?', ctx.streams);
           const expectedRevision =
             options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision');
-          return store().approveBrief(true, expectedRevision);
+          return store().approveBrief(expectedRevision);
         },
         { json: options.json, format: formatBrief },
       );
@@ -370,10 +369,9 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
       if (!proposalId) {
         await handle(
           async () => {
-            await requireHumanConfirmation('Approve the current draft MVP scope?', ctx.streams);
             const expectedVersion =
               options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision');
-            return store().approveScope(true, expectedVersion);
+            return store().approveScope(expectedVersion);
           },
           { json: options.json, format: (s) => formatScope(s) },
         );
@@ -381,10 +379,9 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
       }
       await handle(
         async () => {
-          await requireHumanConfirmation(`Approve scope proposal ${proposalId}?`, ctx.streams);
           const expectedRevision =
             options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision');
-          return store().decideScopeChange(proposalId, 'approved', true, options.note ?? '', expectedRevision);
+          return store().decideScopeChange(proposalId, 'approved', options.note ?? '', expectedRevision);
         },
         {
           json: options.json,
@@ -401,10 +398,9 @@ export async function runCli(argv: string[], ctx: CliContext = {}): Promise<numb
     .action(async (proposalId: string, options) => {
       await handle(
         async () => {
-          await requireHumanConfirmation(`Reject scope proposal ${proposalId}?`, ctx.streams);
           const expectedRevision =
             options.revision === undefined ? undefined : parseIntegerOption(options.revision, 'revision');
-          return store().decideScopeChange(proposalId, 'rejected', true, options.note ?? '', expectedRevision);
+          return store().decideScopeChange(proposalId, 'rejected', options.note ?? '', expectedRevision);
         },
         {
           json: options.json,

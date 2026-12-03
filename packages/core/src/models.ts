@@ -121,7 +121,18 @@ export const ScopeProposalSchema = z
     title: z.string().trim().min(1).max(160),
     reason: z.string().trim().min(1),
     impact: z.string().default(''),
-    proposed_delta: z.array(z.string()).default([]),
+    proposed_delta: z
+      .array(
+        z
+          .string()
+          .refine((value) => value.trim().length > 0, 'Proposed scope items must not be blank.')
+          .refine(
+            (value) => Buffer.byteLength(value, 'utf8') <= 4_096,
+            'Proposed scope items must be at most 4096 UTF-8 bytes.',
+          ),
+      )
+      .max(128, 'A scope proposal can contain at most 128 items.')
+      .default([]),
     status: z.enum(['pending_approval', 'approved', 'rejected', 'deferred']).default('pending_approval'),
     created_at: z.string().default(utcNow),
     decided_at: z.string().nullable().default(null),

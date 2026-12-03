@@ -2,7 +2,12 @@ import { spawn } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/approval.js', () => ({
+  requireCoreTerminalApproval: vi.fn().mockResolvedValue(undefined),
+}));
+
 import {
   CorruptStateError,
   DependencyCycleError,
@@ -186,15 +191,81 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(await store.listProposals('pending_approval')).toHaveLength(1);
   });
 
+  it('validates scope proposal deltas against the Rust policy contract limits', async () => {
+    await expect(store.proposeScopeChange('Blank item', 'Invalid delta', '', ['   '])).rejects.toThrow(
+      'Proposed scope items must not be blank.',
+    );
+
+    await expect(store.proposeScopeChange('Oversized item', 'Invalid delta', '', ['x'.repeat(4_097)])).rejects.toThrow(
+      'Proposed scope items must be at most 4096 UTF-8 bytes.',
+    );
+
+    await expect(
+      store.proposeScopeChange(
+        'Too many items',
+        'Invalid delta',
+        '',
+        Array.from({ length: 129 }, (_, i) => `Item ${i}`),
+      ),
+    ).rejects.toThrow('A scope proposal can contain at most 128 items.');
+
+    await expect(
+      store.proposeScopeChange('UTF-8 boundary', 'Valid delta', '', ['界'.repeat(1_365)]),
+    ).resolves.toMatchObject({ status: 'pending_approval' });
+  });
+
+  it('does not apply a scope proposal until the baseline scope is approved', async () => {
+    await store.saveScope(['Authentication'], ['Payments']);
+    const proposal = await store.proposeScopeChange(
+      'Add reporting',
+      'The reporting view was requested after MVP approval.',
+      'Adds a new reporting surface.',
+      ['Reporting dashboard'],
+    );
+
+    await expect(store.decideScopeChange(proposal.id, 'approved', 'Accepted', proposal.revision)).rejects.toMatchObject(
+      {
+        code: 'INVALID_STATE',
+        message: 'Scope changes can only be applied after the baseline scope has been approved.',
+      },
+    );
+    expect(await store.getScopeWithProposals()).toMatchObject({
+      status: 'draft',
+      in_scope: ['Authentication'],
+      pending_proposals: [expect.objectContaining({ id: proposal.id, status: 'pending_approval' })],
+    });
+
+    const baseline = await store.approveScope();
+    expect(baseline.status).toBe('approved');
+    const approvedProposal = await store.decideScopeChange(
+      proposal.id,
+      'approved',
+      'Accepted after baseline approval',
+      proposal.revision,
+    );
+
+    expect(approvedProposal.status).toBe('approved');
+    expect(await store.scope()).toMatchObject({
+      status: 'approved',
+      in_scope: ['Authentication', 'Reporting dashboard'],
+      version: baseline.version + 1,
+    });
+  });
+
   it('enforces optimistic revision checks across mutable entities', async () => {
     const b1 = await store.saveBrief({ outcome: 'Goal', target_user: 'Builders', problem: 'Drift' });
     await store.saveBrief({ outcome: 'Goal v2' }, b1.revision);
     await expect(store.saveBrief({ outcome: 'Stale' }, b1.revision)).rejects.toBeInstanceOf(RevisionConflictError);
-    await expect(store.approveBrief(true, b1.revision)).rejects.toBeInstanceOf(RevisionConflictError);
 
     const s1 = await store.saveScope(['Auth'], ['Payments']);
     await expect(store.saveScope(['Auth v2'], [], [], s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
-    await expect(store.approveScope(true, s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
+    await expect(store.approveBrief(b1.revision)).rejects.toBeInstanceOf(RevisionConflictError);
+    await expect(store.approveScope(s1.version - 1)).rejects.toBeInstanceOf(RevisionConflictError);
+
+    const proposal = await store.proposeScopeChange('Add payments', 'Requested change');
+    await expect(
+      store.decideScopeChange(proposal.id, 'rejected', 'Nope', proposal.revision + 5),
+    ).rejects.toBeInstanceOf(RevisionConflictError);
 
     const m = await store.createMilestone({ title: 'M1', outcome: 'Ship' });
     await expect(store.updateMilestoneStatus(m.id, 'active', m.revision + 1)).rejects.toBeInstanceOf(
@@ -218,11 +289,6 @@ describe('Phase 1 Domain Core & Hardening', () => {
     if (!criterion) throw new Error('Expected criterion');
     await expect(
       store.updateAcceptanceCriterion(task.id, criterion.id, 'satisfied', task.revision + 5),
-    ).rejects.toBeInstanceOf(RevisionConflictError);
-
-    const proposal = await store.proposeScopeChange('Add export', 'Requested');
-    await expect(
-      store.decideScopeChange(proposal.id, 'rejected', true, 'Nope', proposal.revision + 5),
     ).rejects.toBeInstanceOf(RevisionConflictError);
   });
 

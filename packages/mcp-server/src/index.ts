@@ -12,6 +12,7 @@ import {
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
+import { projectToolInputSchema, scopeGuardToolInputSchema } from './approval-schemas.js';
 
 const mcpPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
   version: string;
@@ -34,8 +35,6 @@ const taskStatusSchema = z.enum(['backlog', 'ready', 'in_progress', 'review', 'b
 const criterionStatusSchema = z.enum(['pending', 'satisfied', 'not_satisfied']);
 const verificationResultSchema = z.enum(['passed', 'failed', 'not_run', 'human_confirmed']);
 const verificationProvenanceSchema = z.enum(['agent_reported', 'host_observed', 'human_confirmed']);
-const decisionSchema = z.enum(['approved', 'rejected', 'deferred']);
-const alignmentStatusSchema = z.enum(['aligned', 'needs_clarification', 'scope_change']);
 
 // Declare every MCP risk hint explicitly so hosts do not have to infer defaults.
 const READ_ONLY_ANNOTATIONS = {
@@ -235,25 +234,7 @@ export function createServer(): McpServer {
     {
       description:
         'Initialize a project or draft the project brief and MVP scope boundary. Approval is intentionally unavailable through MCP; use the interactive CLI.',
-      inputSchema: z.object({
-        action: z.enum(['initialize', 'save_brief', 'approve_brief', 'save_scope', 'approve_scope']),
-        name: z.string().min(1).max(100).optional(),
-        overwrite: z.boolean().optional(),
-        outcome: z.string().optional(),
-        target_user: z.string().optional(),
-        problem: z.string().optional(),
-        proposed_solution: z.string().optional(),
-        primary_journey: z.array(z.string()).optional(),
-        success_criteria: z.array(z.string()).optional(),
-        constraints: z.array(z.string()).optional(),
-        assumptions: z.array(z.string()).optional(),
-        open_questions: z.array(z.string()).optional(),
-        in_scope: z.array(z.string()).optional(),
-        non_goals: z.array(z.string()).optional(),
-        deferred: z.array(z.string()).optional(),
-        expected_revision: z.number().int().positive().optional(),
-        expected_version: z.number().int().positive().optional(),
-      }),
+      inputSchema: projectToolInputSchema,
       annotations: PROJECT_WRITE_ANNOTATIONS,
     },
     async ({ action, ...args }) =>
@@ -411,26 +392,7 @@ export function createServer(): McpServer {
     {
       description:
         'Check alignment, propose scope changes, or append decisions. All scope-change decisions are CLI-only and require interactive human confirmation.',
-      inputSchema: z.object({
-        action: z.enum(['check_alignment', 'propose_change', 'decide_change', 'record_decision']),
-        request_summary: z.string().min(1).optional(),
-        status: alignmentStatusSchema.optional(),
-        rationale: z.string().min(1).optional(),
-        impact: z.string().optional(),
-        proposed_delta: z.array(z.string()).optional(),
-        title: z.string().min(1).max(160).optional(),
-        reason: z.string().min(1).optional(),
-        proposal_id: z.string().min(1).optional(),
-        decision: decisionSchema.optional(),
-        note: z.string().optional(),
-        expected_revision: z.number().int().positive().optional(),
-        context: z.string().min(1).optional(),
-        alternatives: z.array(z.string()).optional(),
-        consequences: z.array(z.string()).optional(),
-        author: z.string().optional(),
-        supersedes_id: z.string().optional(),
-        idempotency_key: z.string().min(1).max(128).optional(),
-      }),
+      inputSchema: scopeGuardToolInputSchema,
       annotations: SCOPE_WRITE_ANNOTATIONS,
     },
     async ({ action, idempotency_key, ...args }) =>

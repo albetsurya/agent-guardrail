@@ -1,4 +1,5 @@
-import { ApprovalRequiredError, GuardrailError, RevisionConflictError } from '../errors.js';
+import { requireCoreTerminalApproval } from '../approval.js';
+import { GuardrailError, RevisionConflictError } from '../errors.js';
 import {
   type AlignmentCheck,
   AlignmentCheckSchema,
@@ -42,13 +43,9 @@ export class AlignmentService {
   async decideScopeChange(
     proposalId: string,
     decision: 'approved' | 'rejected' | 'deferred',
-    userConfirmed: boolean,
     note = '',
     expectedRevision?: number,
   ): Promise<ScopeProposal> {
-    if (!userConfirmed) {
-      throw new ApprovalRequiredError('An explicit human confirmation is required.');
-    }
     return this.storage.withWriteLock(async () => {
       const targetPath = this.storage.collectionPath('proposals', proposalId);
       const proposal = await this.storage.readJson(targetPath, ScopeProposalSchema);
@@ -58,6 +55,17 @@ export class AlignmentService {
       if (proposal.status !== 'pending_approval') {
         throw new GuardrailError('Only pending proposals can be decided.', 'INVALID_STATE');
       }
+      const currentScope =
+        decision === 'approved' ? await this.storage.readJson(this.storage.stateFile('scope.json'), ScopeSchema) : null;
+      if (decision === 'approved' && currentScope?.status !== 'approved') {
+        throw new GuardrailError(
+          'Scope changes can only be applied after the baseline scope has been approved.',
+          'INVALID_STATE',
+        );
+      }
+      await requireCoreTerminalApproval(
+        `Confirm ${decision} for proposal ${proposal.id} revision ${proposal.revision}?\nTitle: ${proposal.title}\nReason: ${proposal.reason}\nImpact: ${proposal.impact}\nProposed delta: ${proposal.proposed_delta.join('; ')}`,
+      );
       const updated = ScopeProposalSchema.parse({
         ...proposal,
         status: decision,
@@ -66,16 +74,14 @@ export class AlignmentService {
         revision: proposal.revision + 1,
       });
       await this.storage.writeJson(targetPath, updated);
-      if (decision === 'approved') {
+      if (decision === 'approved' && currentScope) {
         const scopePath = this.storage.stateFile('scope.json');
-        const currentScope = await this.storage.readJson(scopePath, ScopeSchema);
         const nextItems = [...currentScope.in_scope];
         for (const item of updated.proposed_delta) {
           if (!nextItems.includes(item)) nextItems.push(item);
         }
         const nextScope = ScopeSchema.parse({
           ...currentScope,
-          status: 'approved',
           in_scope: nextItems,
           version: currentScope.version + 1,
           updated_at: utcNow(),
