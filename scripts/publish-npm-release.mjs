@@ -62,7 +62,23 @@ async function waitForRegistryMatch(pkg, version, publishError) {
 export async function publishPackages(packages, version) {
   if (!process.env.NODE_AUTH_TOKEN) throw new Error('NPM_TOKEN is required to publish the release.');
   // Check every version before publishing any packages and reuse identical tarballs on a failed-job rerun.
-  const alreadyPublished = await Promise.all(packages.map((pkg) => matchesRegistry(pkg, version)));
+  // Collect all conflicts so a failed preflight identifies every immutable version mismatch at once.
+  const checks = await Promise.all(
+    packages.map(async (pkg) => {
+      try {
+        return { matched: await matchesRegistry(pkg, version) };
+      } catch (error) {
+        return { error };
+      }
+    }),
+  );
+  const conflicts = checks.flatMap((check, index) =>
+    check.error ? [`${packages[index].name}@${version}: ${check.error.message}`] : [],
+  );
+  if (conflicts.length) {
+    throw new Error(`npm release preflight found ${conflicts.length} integrity conflict(s):\n${conflicts.join('\n')}`);
+  }
+  const alreadyPublished = checks.map((check) => check.matched);
   for (const [index, pkg] of packages.entries()) {
     if (alreadyPublished[index]) {
       console.log(`${pkg.name}@${version} already matches the verified tarball.`);
