@@ -46,6 +46,10 @@ jobs:
           tag=""
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             tag="$GITHUB_REF_NAME"
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              echo "::error::The tagged commit must be on main."
+              exit 1
+            fi
           elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             tag="${{ inputs.release_tag }}"
             if [[ "$tag" != "v$version" ]]; then
