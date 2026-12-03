@@ -1,10 +1,12 @@
 <div align="center">
 
-![AgentGuardrail Banner](assets/hero-banner.png)
+![AgentGuardrail — Build with purpose. Direction. Discipline. Proof.](assets/hero-banner.svg)
 
 # AgentGuardrail
 
-**Universal AI Coding Guardrails — Keep your AI build on course.**
+**Build with purpose.**
+
+Universal AI coding guardrails that keep your build on course.
 
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.14-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -15,6 +17,18 @@
 [Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [Capabilities](#-five-core-capabilities) · [Integrations](#-platform-integrations) · [Architecture](#-architecture--security) · [Privacy](PRIVACY.md)
 
 </div>
+
+---
+
+## Philosophy
+
+**Direction. Discipline. Proof.**
+
+- **Direction.** Every action serves the agreed project goal.
+- **Discipline.** Agents propose scope changes; humans decide.
+- **Proof.** Completion requires verifiable evidence, not just a claim.
+
+Building faster matters only when you are building the right thing.
 
 ---
 

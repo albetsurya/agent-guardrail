@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320">
+  <title>AgentGuardrail — Build with purpose.</title>
+  <desc>A shield with a northeast-pointing compass. Direction. Discipline. Proof.</desc>
+  <rect width="1200" height="320" rx="24" fill="#0F172A"/>
+  <rect x="1" y="1" width="1198" height="318" rx="23" fill="none" stroke="#334155" stroke-width="2"/>
+  <g transform="translate(116 52) scale(2.45)">
+  <path d="M40 5L72 17V43Q72 65 40 82Q8 65 8 43V17Z" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="40" cy="42" r="22" fill="none" stroke="#38BDF8" stroke-opacity=".35" stroke-width="1.5"/>
+  <path d="M53 23L46 48L27 61L34 36Z" fill="#38BDF8"/>
+  <path d="M34 36L46 48L27 61Z" fill="#64748B"/>
+  <circle cx="40" cy="42" r="3" fill="#0F172A"/>
+  </g>
+  <path d="M356 72V248" stroke="#334155" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <text x="405" y="126" font-size="61" font-weight="700" letter-spacing="-2" fill="#F8FAFC">AgentGuardrail</text>
+    <text x="408" y="184" font-size="36" font-weight="600" letter-spacing="-.6" fill="#38BDF8">Build with purpose.</text>
+    <text x="409" y="232" font-size="22" font-weight="500" letter-spacing="1.2" fill="#94A3B8">Direction. Discipline. Proof.</text>
+  </g>
+</svg>
