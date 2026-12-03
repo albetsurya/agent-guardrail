@@ -30,6 +30,9 @@ function readPackages(version) {
   });
 }
 
+const visibilityTimeoutMs = Number(process.env.NPM_VISIBILITY_TIMEOUT_MS ?? 10 * 60 * 1000);
+const visibilityPollIntervalMs = Number(process.env.NPM_VISIBILITY_POLL_INTERVAL_MS ?? 10_000);
+
 async function matchesRegistry(pkg, version) {
   const url = `${registry}/${encodeURIComponent(pkg.name)}/${version}`;
   const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
@@ -42,6 +45,18 @@ async function matchesRegistry(pkg, version) {
   return true;
 }
 
+async function waitForRegistryMatch(pkg, version, publishError) {
+  const deadline = Date.now() + visibilityTimeoutMs;
+  while (true) {
+    if (await matchesRegistry(pkg, version)) return;
+    if (Date.now() >= deadline) {
+      const reason = publishError ? ` npm publish reported: ${publishError.message}` : '';
+      throw new Error(`${pkg.name}@${version} did not become visible with the expected integrity within ${visibilityTimeoutMs}ms.${reason}`);
+    }
+    await delay(Math.min(visibilityPollIntervalMs, Math.max(1, deadline - Date.now())));
+  }
+}
+
 export async function publishPackages(packages, version) {
   if (!process.env.NODE_AUTH_TOKEN) throw new Error('NPM_TOKEN is required to publish the release.');
   // Check every version before publishing any packages and reuse identical tarballs on a failed-job rerun.
@@ -52,14 +67,22 @@ export async function publishPackages(packages, version) {
       continue;
     }
 
-    execFileSync('npm', ['publish', pkg.path, '--access', 'public', '--ignore-scripts', '--registry', registry], {
-      stdio: 'inherit',
-    });
-
-    for (let attempt = 0; !(await matchesRegistry(pkg, version)); attempt++) {
-      if (attempt === 5) throw new Error(`${pkg.name}@${version} is not visible on npm yet.`);
-      await delay(5_000);
+    let publishError;
+    try {
+      execFileSync('npm', ['publish', pkg.path, '--access', 'public', '--ignore-scripts', '--registry', registry], {
+        stdio: 'inherit',
+      });
+    } catch (error) {
+      const message = String(error?.stderr ?? error?.message ?? error);
+      // npm may accept a version into processing, then return E409 on a retry while
+      // that same version is still being finalized. Verify registry integrity before
+      // treating this as a recoverable publication instead of blindly re-publishing.
+      if (!/E409|Cannot publish over previously staged version/i.test(message)) throw error;
+      publishError = error;
+      console.warn(`npm reported a version conflict for ${pkg.name}@${version}; waiting for registry visibility and verifying integrity.`);
     }
+
+    await waitForRegistryMatch(pkg, version, publishError);
   }
 }
 
