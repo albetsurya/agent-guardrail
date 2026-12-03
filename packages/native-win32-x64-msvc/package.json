@@ -1,6 +1,6 @@
 {
   "name": "@agent-guardrail/native-win32-x64-msvc",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "MIT",
   "description": "Windows x64 MSVC native addon for AgentGuardrail.",
   "os": [

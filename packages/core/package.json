@@ -1,6 +1,6 @@
 {
   "name": "@agent-guardrail/core",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "MIT",
   "description": "Local-first domain engine, Zod contracts, and filesystem store for AgentGuardrail.",
   "type": "module",
@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "zod": "^4.0.0",
-    "@agent-guardrail/native": "workspace:0.1.5"
+    "@agent-guardrail/native": "workspace:0.1.6"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
