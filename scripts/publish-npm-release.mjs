@@ -5,6 +5,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const registry = 'https://registry.npmjs.org';
+const visibilityTimeoutMs = Number(process.env.NPM_VISIBILITY_TIMEOUT_MS ?? 10 * 60_000);
+const initialPollDelayMs = 5_000;
+const maxPollDelayMs = 20_000;
 const bundle = new URL('../dist/release/', import.meta.url);
 const packageNames = [
   'native-linux-x64-gnu',
@@ -42,6 +45,18 @@ async function matchesRegistry(pkg, version) {
   return true;
 }
 
+async function waitForRegistry(pkg, version, timeoutMs = visibilityTimeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let pollDelayMs = initialPollDelayMs;
+  while (Date.now() < deadline) {
+    if (await matchesRegistry(pkg, version)) return true;
+    const remainingMs = deadline - Date.now();
+    await delay(Math.min(pollDelayMs, remainingMs));
+    pollDelayMs = Math.min(pollDelayMs * 2, maxPollDelayMs);
+  }
+  return matchesRegistry(pkg, version);
+}
+
 export async function publishPackages(packages, version) {
   if (!process.env.NODE_AUTH_TOKEN) throw new Error('NPM_TOKEN is required to publish the release.');
   // Check every version before publishing any packages and reuse identical tarballs on a failed-job rerun.
@@ -52,14 +67,24 @@ export async function publishPackages(packages, version) {
       continue;
     }
 
-    execFileSync('npm', ['publish', pkg.path, '--access', 'public', '--ignore-scripts', '--registry', registry], {
-      stdio: 'inherit',
-    });
-
-    for (let attempt = 0; !(await matchesRegistry(pkg, version)); attempt++) {
-      if (attempt === 5) throw new Error(`${pkg.name}@${version} is not visible on npm yet.`);
-      await delay(5_000);
+    let publishError;
+    try {
+      execFileSync('npm', ['publish', pkg.path, '--access', 'public', '--ignore-scripts', '--registry', registry], {
+        stdio: 'inherit',
+      });
+    } catch (error) {
+      // npm may return a conflict while an earlier accepted publish is still propagating.
+      // Verify the registry integrity before deciding whether the publish actually failed.
+      publishError = error;
     }
+
+    console.log(`Waiting for ${pkg.name}@${version} to become visible on npm (up to ${Math.round(visibilityTimeoutMs / 60_000)} minutes).`);
+    const visible = await waitForRegistry(pkg, version);
+    if (!visible) {
+      if (publishError) throw publishError;
+      throw new Error(`${pkg.name}@${version} was accepted by npm but did not become visible within ${visibilityTimeoutMs}ms.`);
+    }
+    console.log(`${pkg.name}@${version} is visible and its integrity matches the verified tarball.`);
   }
 }
 
