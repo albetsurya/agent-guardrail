@@ -4,7 +4,7 @@ import { publishPackages } from './publish-npm-release.mjs';
 
 vi.mock('node:child_process', { spy: true });
 
-const version = '0.1.4';
+const version = '0.1.5';
 const packages = [
   'native-linux-x64-gnu',
   'native-darwin-x64',
@@ -54,9 +54,12 @@ describe('npm release publication', () => {
     expect(uploads).not.toHaveBeenCalled();
   });
 
-  it('stops before publishing if any version exists with a different integrity', async () => {
-    published.set(packages[packages.length - 1].name, 'different-integrity');
-    await expect(publishPackages(packages, version)).rejects.toThrow('already on npm with different contents');
+  it('reports every immutable integrity conflict before publishing anything', async () => {
+    published.set(packages[1].name, 'different-darwin-integrity');
+    published.set(packages[packages.length - 1].name, 'different-mcp-integrity');
+    await expect(publishPackages(packages, version)).rejects.toThrow(
+      new RegExp(packages[1].name + '.*' + packages[packages.length - 1].name, 's'),
+    );
     expect(uploads).not.toHaveBeenCalled();
   });
 
