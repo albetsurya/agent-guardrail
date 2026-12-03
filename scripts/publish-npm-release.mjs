@@ -51,7 +51,9 @@ async function waitForRegistryMatch(pkg, version, publishError) {
     if (await matchesRegistry(pkg, version)) return;
     if (Date.now() >= deadline) {
       const reason = publishError ? ` npm publish reported: ${publishError.message}` : '';
-      throw new Error(`${pkg.name}@${version} did not become visible with the expected integrity within ${visibilityTimeoutMs}ms.${reason}`);
+      throw new Error(
+        `${pkg.name}@${version} did not become visible with the expected integrity within ${visibilityTimeoutMs}ms.${reason}`,
+      );
     }
     await delay(Math.min(visibilityPollIntervalMs, Math.max(1, deadline - Date.now())));
   }
@@ -79,7 +81,9 @@ export async function publishPackages(packages, version) {
       // treating this as a recoverable publication instead of blindly re-publishing.
       if (!/E409|Cannot publish over previously staged version/i.test(message)) throw error;
       publishError = error;
-      console.warn(`npm reported a version conflict for ${pkg.name}@${version}; waiting for registry visibility and verifying integrity.`);
+      console.warn(
+        `npm reported a version conflict for ${pkg.name}@${version}; waiting for registry visibility and verifying integrity.`,
+      );
     }
 
     await waitForRegistryMatch(pkg, version, publishError);
