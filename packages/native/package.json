@@ -1,6 +1,6 @@
 {
   "name": "@agent-guardrail/native",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "MIT",
   "description": "Platform selector for the AgentGuardrail Rust policy engine.",
   "type": "module",
@@ -19,10 +19,10 @@
     "index.d.ts"
   ],
   "optionalDependencies": {
-    "@agent-guardrail/native-linux-x64-gnu": "workspace:0.1.5",
-    "@agent-guardrail/native-darwin-x64": "workspace:0.1.5",
-    "@agent-guardrail/native-darwin-arm64": "workspace:0.1.5",
-    "@agent-guardrail/native-win32-x64-msvc": "workspace:0.1.5"
+    "@agent-guardrail/native-linux-x64-gnu": "workspace:0.1.6",
+    "@agent-guardrail/native-darwin-x64": "workspace:0.1.6",
+    "@agent-guardrail/native-darwin-arm64": "workspace:0.1.6",
+    "@agent-guardrail/native-win32-x64-msvc": "workspace:0.1.6"
   },
   "repository": {
     "type": "git",

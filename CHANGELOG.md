@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-03
+
+### Fixed
+- Build release recovery bundles from the commit selected by the release tag.
+- Validate the recovery tag and workspace version before selecting the release source. Read the manual input as an environment value.
+
 ## [0.1.5] - 2026-12-03
 
 ### Fixed
