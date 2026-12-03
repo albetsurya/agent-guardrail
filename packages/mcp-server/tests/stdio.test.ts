@@ -266,6 +266,16 @@ describe('AgentGuardrail MCP stdio server', () => {
       });
       expect(parseToolText<{ id: string }>(dec1Dup).id).toBe(parseToolText<{ id: string }>(dec1).id);
 
+      const replayWithChangedPayload = await client.callTool('guardrail_scope_guard', {
+        action: 'record_decision',
+        title: 'Use SQLite instead',
+        context: 'Changed request under a reused idempotency key',
+        rationale: 'This must not replay the prior result.',
+        idempotency_key: 'dec-1',
+      });
+      expect(replayWithChangedPayload.result?.isError).toBe(true);
+      expect(parseToolText<{ code: string }>(replayWithChangedPayload).code).toBe('VALIDATION_ERROR');
+
       // Alignment check detects scope drift -> pending proposal -> explicit decision updates scope
       const alignRes = await client.callTool('guardrail_scope_guard', {
         action: 'check_alignment',

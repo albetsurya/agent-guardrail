@@ -8,6 +8,7 @@ vi.mock('../src/approval.js', () => ({
   requireCoreTerminalApproval: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { requireCoreTerminalApproval } from '../src/approval.js';
 import {
   CorruptStateError,
   DependencyCycleError,
@@ -252,6 +253,107 @@ describe('Phase 1 Domain Core & Hardening', () => {
     });
   });
 
+  it('holds the write lock across the human approval prompt to prevent TOCTOU mutation', async () => {
+    await store.saveScope(['Authentication'], ['Payments']);
+    const approvedScope = await store.approveScope();
+    const proposal = await store.proposeScopeChange('Add reporting', 'TOCTOU regression', 'Adds reporting capability', [
+      'Reporting dashboard',
+    ]);
+
+    let signalApprovalEntered!: () => void;
+    const approvalEntered = new Promise<void>((resolve) => {
+      signalApprovalEntered = resolve;
+    });
+    let releaseApproval!: () => void;
+    const approvalGate = new Promise<void>((resolve) => {
+      releaseApproval = resolve;
+    });
+    vi.mocked(requireCoreTerminalApproval).mockImplementationOnce(async () => {
+      signalApprovalEntered();
+      await approvalGate;
+    });
+
+    const decision = store.decideScopeChange(proposal.id, 'approved', 'Confirmed', proposal.revision);
+    await approvalEntered;
+
+    let competingWriteFinished = false;
+    const competingWrite = store.saveBrief({ outcome: 'Concurrent mutation attempt' }).then(() => {
+      competingWriteFinished = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(competingWriteFinished).toBe(false);
+
+    releaseApproval();
+    await Promise.all([decision, competingWrite]);
+    expect(competingWriteFinished).toBe(true);
+    expect(await store.scope()).toMatchObject({
+      status: 'approved',
+      version: approvedScope.version + 1,
+      in_scope: ['Authentication', 'Reporting dashboard'],
+    });
+    expect((await store.brief()).outcome).toBe('Concurrent mutation attempt');
+  });
+
+  it('serializes concurrent approval attempts and prevents proposal replay', async () => {
+    const baseline = await store.saveScope(['Authentication'], ['Payments']);
+    await store.approveScope(baseline.version);
+    const proposal = await store.proposeScopeChange(
+      'Add reporting',
+      'Concurrent approval regression',
+      'Adds reporting capability',
+      ['Reporting dashboard'],
+    );
+
+    const outcomes = await Promise.allSettled([
+      store.decideScopeChange(proposal.id, 'approved', 'First approval', proposal.revision),
+      store.decideScopeChange(proposal.id, 'approved', 'Replayed approval', proposal.revision),
+    ]);
+
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.filter((outcome) => outcome.status === 'rejected')).toHaveLength(1);
+    expect(await store.scope()).toMatchObject({
+      status: 'approved',
+      in_scope: ['Authentication', 'Reporting dashboard'],
+      version: baseline.version + 2,
+    });
+    await expect(
+      store.decideScopeChange(proposal.id, 'approved', 'Replay after completion', proposal.revision + 1),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
+
+  it('binds idempotency keys to canonical request parameters', async () => {
+    let executions = 0;
+    const request = { title: 'Create milestone', options: { risk: 'low', order: 1 } };
+    const first = await store.withIdempotency('adversarial_test', 'replay-key', request, async () => {
+      executions += 1;
+      return { id: 'MIL-REPLAY', accepted: true };
+    });
+    const exactRetry = await store.withIdempotency(
+      'adversarial_test',
+      'replay-key',
+      { options: { order: 1, risk: 'low' }, title: 'Create milestone' },
+      async () => {
+        executions += 1;
+        return { id: 'MUST-NOT-RUN', accepted: true };
+      },
+    );
+
+    expect(exactRetry).toEqual(first);
+    expect(executions).toBe(1);
+    await expect(
+      store.withIdempotency(
+        'adversarial_test',
+        'replay-key',
+        { ...request, title: 'Different operation' },
+        async () => {
+          executions += 1;
+          return { id: 'MUST-NOT-RUN', accepted: true };
+        },
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(executions).toBe(1);
+  });
+
   it('enforces optimistic revision checks across mutable entities', async () => {
     const b1 = await store.saveBrief({ outcome: 'Goal', target_user: 'Builders', problem: 'Drift' });
     await store.saveBrief({ outcome: 'Goal v2' }, b1.revision);
@@ -446,28 +548,20 @@ describe('Phase 1 Domain Core & Hardening', () => {
     expect(await store.listHandoffs(1)).toHaveLength(1);
   });
 
-  it('deduplicates replayed writes via idempotency keys and rejects blank keys', async () => {
-    const first = await store.withIdempotency('create_task', 'retry-key-1', () =>
-      store.createTask({
-        title: 'Idempotent task',
-        objective: 'Created once',
-        acceptanceCriteria: ['Single task exists'],
-        verificationPlan: ['List tasks'],
-      }),
-    );
-    const second = await store.withIdempotency('create_task', 'retry-key-1', () =>
-      store.createTask({
-        title: 'Duplicate task',
-        objective: 'Should not create',
-        acceptanceCriteria: ['Should not exist'],
-        verificationPlan: ['List tasks'],
-      }),
-    );
+  it('deduplicates identical idempotent writes and rejects blank keys', async () => {
+    const request = {
+      title: 'Idempotent task',
+      objective: 'Created once',
+      acceptanceCriteria: ['Single task exists'],
+      verificationPlan: ['List tasks'],
+    };
+    const first = await store.withIdempotency('create_task', 'retry-key-1', request, () => store.createTask(request));
+    const second = await store.withIdempotency('create_task', 'retry-key-1', request, () => store.createTask(request));
     expect(second.id).toBe(first.id);
     expect(await store.listTasks()).toHaveLength(1);
 
     await expect(
-      store.withIdempotency('create_task', '   ', () =>
+      store.withIdempotency('create_task', '   ', { title: 'Invalid key' }, () =>
         store.createTask({
           title: 'Invalid key',
           objective: 'Rejected',
@@ -483,14 +577,14 @@ describe('Phase 1 Domain Core & Hardening', () => {
     const malformed = '{"create_task:broken": ';
     await writeFile(idempotencyPath, malformed, 'utf8');
 
-    await expect(store.withIdempotency('create_task', 'broken', async () => 'should not run')).rejects.toBeInstanceOf(
-      CorruptStateError,
-    );
+    await expect(
+      store.withIdempotency('create_task', 'broken', {}, async () => 'should not run'),
+    ).rejects.toBeInstanceOf(CorruptStateError);
     expect(await readFile(idempotencyPath, 'utf8')).toBe(malformed);
 
     await writeFile(idempotencyPath, '[]', 'utf8');
     await expect(
-      store.withIdempotency('create_task', 'array-state', async () => 'should not run'),
+      store.withIdempotency('create_task', 'array-state', {}, async () => 'should not run'),
     ).rejects.toBeInstanceOf(CorruptStateError);
     expect(await readFile(idempotencyPath, 'utf8')).toBe('[]');
 

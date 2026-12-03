@@ -31,6 +31,23 @@ export const LOCK_FILE_NAME = '.write.lock';
 export const BACKUP_DIR_NAME = '.backups';
 export const IDEMPOTENCY_FILE_NAME = '.idempotency.json';
 const MAX_IDEMPOTENCY_KEYS = 200;
+
+interface IdempotencyRecord<T = unknown> {
+  request_hash: string;
+  result: T;
+}
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        .map(([key, entry]) => [key, canonicalize(entry)]),
+    );
+  }
+  return value;
+}
 const ID_PATTERN = /^[A-Z][A-Z0-9-]{2,80}$/;
 
 const inProcessQueues = new Map<string, Promise<void>>();
@@ -433,7 +450,12 @@ export class StorageEngine {
     }
   }
 
-  async withIdempotency<T>(scope: string, key: string | undefined, operation: () => Promise<T>): Promise<T> {
+  async withIdempotency<T>(
+    scope: string,
+    key: string | undefined,
+    request: unknown,
+    operation: () => Promise<T>,
+  ): Promise<T> {
     if (key === undefined) {
       return operation();
     }
@@ -441,6 +463,17 @@ export class StorageEngine {
     if (!normalizedKey) {
       throw new ValidationError('idempotency_key must not be empty.');
     }
+
+    let serializedRequest: string | undefined;
+    try {
+      serializedRequest = JSON.stringify(canonicalize(request));
+    } catch {
+      throw new ValidationError('Idempotency request parameters must be JSON-serializable.');
+    }
+    if (serializedRequest === undefined) {
+      throw new ValidationError('Idempotency request parameters must be JSON-serializable.');
+    }
+    const requestHash = createHash('sha256').update(serializedRequest).digest('hex');
 
     return this.withWriteLock(async () => {
       const storePath = this.stateFile(IDEMPOTENCY_FILE_NAME);
@@ -462,11 +495,28 @@ export class StorageEngine {
 
       const compositeKey = `${scope}:${normalizedKey}`;
       if (Object.hasOwn(entries, compositeKey)) {
-        return entries[compositeKey] as T;
+        const existing = entries[compositeKey] as Partial<IdempotencyRecord<T>> | null;
+        if (
+          !existing ||
+          typeof existing !== 'object' ||
+          typeof existing.request_hash !== 'string' ||
+          !('result' in existing)
+        ) {
+          throw new ValidationError(
+            'This idempotency key was created by an older version and is not bound to request parameters. Retry with a new idempotency_key.',
+          );
+        }
+        if (existing.request_hash !== requestHash) {
+          throw new ValidationError(
+            'This idempotency_key was already used with different request parameters. Use a new key for a different operation.',
+          );
+        }
+        return existing.result as T;
       }
 
       const result = await operation();
-      const nextEntries: Record<string, unknown> = { ...entries, [compositeKey]: result };
+      const record: IdempotencyRecord<T> = { request_hash: requestHash, result };
+      const nextEntries: Record<string, unknown> = { ...entries, [compositeKey]: record };
       const keys = Object.keys(nextEntries);
       if (keys.length > MAX_IDEMPOTENCY_KEYS) {
         for (const oldKey of keys.slice(0, keys.length - MAX_IDEMPOTENCY_KEYS)) {
