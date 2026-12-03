@@ -11,7 +11,12 @@ const PACK_PERSISTENT = process.argv.includes('--pack');
 const PUBLISHABLE_PACKAGES = [
   {
     dir: 'packages/core',
-    expectedFiles: ['package/dist/index.js', 'package/dist/index.d.ts'],
+    expectedFiles: [
+      'package/dist/index.js',
+      'package/dist/index.d.ts',
+      'package/dist/native/index.js',
+      'package/dist/native/agent_guardrail_native.node',
+    ],
   },
   {
     dir: 'packages/cli',

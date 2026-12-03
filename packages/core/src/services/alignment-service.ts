@@ -8,6 +8,14 @@ import {
   ScopeSchema,
   utcNow,
 } from '../models.js';
+import {
+  createNativePolicyEngine,
+  type NativePolicyRequest,
+  type NativePolicyResponse,
+  POLICY_CONTRACT_VERSION,
+  POLICY_ENGINE_VERSION,
+  type PolicyEnginePort,
+} from '../native-policy-engine.js';
 import type { StorageEngine } from '../storage.js';
 
 export interface RecordAlignmentCheckInput {
@@ -19,7 +27,48 @@ export interface RecordAlignmentCheckInput {
 }
 
 export class AlignmentService {
+  private policyEngine: PolicyEnginePort | undefined;
+
   constructor(private readonly storage: StorageEngine) {}
+
+  private getPolicyEngine(): PolicyEnginePort {
+    this.policyEngine ??= createNativePolicyEngine();
+    return this.policyEngine;
+  }
+
+  private evaluatePolicy(request: NativePolicyRequest): NativePolicyResponse {
+    const response = this.getPolicyEngine().evaluate(request);
+    if (response.outcome !== 'ALLOW' || response.approval_required) {
+      throw new GuardrailError(
+        `Rust policy evaluation did not allow this operation (${response.reason_code}: ${response.explanation_key}).`,
+        response.outcome === 'REQUIRE_APPROVAL' ? 'APPROVAL_REQUIRED' : 'INVALID_STATE',
+      );
+    }
+    if (
+      response.contract_version !== POLICY_CONTRACT_VERSION ||
+      response.policy_version !== POLICY_ENGINE_VERSION ||
+      response.scope_version !== request.scope_version ||
+      response.proposal_id !== (request.proposal?.proposal_id ?? null)
+    ) {
+      throw new GuardrailError('Rust policy response does not match the evaluated Core state.', 'NATIVE_ENGINE_ERROR');
+    }
+    return response;
+  }
+
+  private evaluateProposal(scope: unknown, proposal: ScopeProposal): void {
+    const currentScope = ScopeSchema.parse(scope);
+    this.evaluatePolicy({
+      contract_version: POLICY_CONTRACT_VERSION,
+      policy_version: POLICY_ENGINE_VERSION,
+      operation: 'propose_scope_change',
+      scope_status: currentScope.status,
+      scope_version: currentScope.version,
+      expected_scope_version: currentScope.version,
+      proposal: null,
+      approval: null,
+      proposed_delta: proposal.proposed_delta,
+    });
+  }
 
   async proposeScopeChange(
     title: string,
@@ -29,6 +78,8 @@ export class AlignmentService {
   ): Promise<ScopeProposal> {
     return this.storage.withWriteLock(async () => {
       const proposal = ScopeProposalSchema.parse({ title, reason, impact, proposed_delta: proposedDelta });
+      const currentScope = await this.storage.readJson(this.storage.stateFile('scope.json'), ScopeSchema);
+      this.evaluateProposal(currentScope, proposal);
       await this.storage.writeJson(this.storage.collectionPath('proposals', proposal.id), proposal);
       return proposal;
     });
@@ -66,6 +117,33 @@ export class AlignmentService {
       await requireCoreTerminalApproval(
         `Confirm ${decision} for proposal ${proposal.id} revision ${proposal.revision}?\nTitle: ${proposal.title}\nReason: ${proposal.reason}\nImpact: ${proposal.impact}\nProposed delta: ${proposal.proposed_delta.join('; ')}`,
       );
+
+      if (decision === 'approved' && currentScope) {
+        this.evaluatePolicy({
+          contract_version: POLICY_CONTRACT_VERSION,
+          policy_version: POLICY_ENGINE_VERSION,
+          operation: 'apply_scope_change',
+          scope_status: currentScope.status,
+          scope_version: currentScope.version,
+          expected_scope_version: currentScope.version,
+          proposal: {
+            proposal_id: proposal.id,
+            proposal_revision: proposal.revision,
+            status: proposal.status,
+          },
+          // This consistency DTO is constructed internally only after Core's
+          // process-owned TTY prompt. It is not cryptographic human identity proof.
+          approval: {
+            decision: 'approved',
+            source: 'interactive_cli',
+            proposal_id: proposal.id,
+            proposal_revision: proposal.revision,
+            scope_version: currentScope.version,
+          },
+          proposed_delta: proposal.proposed_delta,
+        });
+      }
+
       const updated = ScopeProposalSchema.parse({
         ...proposal,
         status: decision,
@@ -104,6 +182,8 @@ export class AlignmentService {
           impact: input.impact ?? '',
           proposed_delta: input.proposedDelta ?? [],
         });
+        const currentScope = await this.storage.readJson(this.storage.stateFile('scope.json'), ScopeSchema);
+        this.evaluateProposal(currentScope, proposal);
         await this.storage.writeJson(this.storage.collectionPath('proposals', proposal.id), proposal);
       }
 

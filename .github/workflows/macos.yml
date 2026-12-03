@@ -43,6 +43,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Build native module for Core tests
+        run: pnpm native:build
+
       - name: Lint formatting and static checks
         run: pnpm lint
 
@@ -55,5 +61,5 @@ jobs:
       - name: Run unit, integration, and release tests
         run: pnpm test
 
-      - name: Build workspace
-        run: pnpm build
+      - name: Smoke test NAPI native module
+        run: pnpm native:smoke

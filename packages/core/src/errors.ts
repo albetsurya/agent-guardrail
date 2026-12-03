@@ -9,7 +9,9 @@ export type GuardrailErrorCode =
   | 'EVIDENCE_NOT_FOUND'
   | 'PATH_OUTSIDE_PROJECT'
   | 'CORRUPT_PROJECT_STATE'
-  | 'LOCK_TIMEOUT';
+  | 'LOCK_TIMEOUT'
+  | 'NATIVE_ENGINE_UNAVAILABLE'
+  | 'NATIVE_ENGINE_ERROR';
 
 export class GuardrailError extends Error {
   constructor(

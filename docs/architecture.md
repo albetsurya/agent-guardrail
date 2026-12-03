@@ -141,9 +141,9 @@ Targets: Claude Code, Codex, Cursor, Antigravity and OpenCode. Begin with generi
 - Optional read-only Git/project inventory.
 - Optional local UI only after CLI/MCP usage validates the workflow.
 
-## 12. Rust policy-evaluation subsystem (approved extension)
+## 12. Rust policy-evaluation subsystem (implemented scope-governance integration)
 
-The architecture above remains the application architecture. A Rust subsystem is added only for deterministic policy evaluation; it does not replace the TypeScript domain core or filesystem store.
+The architecture above remains the application architecture. The Rust subsystem is now integrated through NAPI-RS for deterministic scope-governance evaluation; it does not replace the TypeScript domain core or filesystem store.
 
 ```text
 Existing CLI / Existing MCP Server
@@ -163,7 +163,7 @@ Existing CLI / Existing MCP Server
   filesystem   approval workflow
 ```
 
-Proposed repository layout:
+Current repository layout:
 
 ```text
 packages/
@@ -184,4 +184,6 @@ rust/
 The Rust crates are pure and have no filesystem, network, clock, or environment-variable access. TypeScript loads canonical state, constructs a versioned request, calls the native evaluator, maps the result, and owns all persistence and approval transitions. The engine validates structured claims; it does not understand arbitrary natural language or independently prove that a `user_confirmed` attestation came from a human.
 
 Detailed boundaries, contract shape, testing, and packaging are documented in [Rust Engine Technical Architecture](rust-engine-architecture.md).
+
+**Release boundary:** the `@agent-guardrail/native` workspace package is private and the public Core package does not yet declare a published platform-native dependency. The monorepo CI proves in-repository integration, not that a consumer's npm installation receives the matching native binary. Public Rust-enabled package distribution remains blocked on platform-specific optional packages or an equivalent supported install mechanism.
 

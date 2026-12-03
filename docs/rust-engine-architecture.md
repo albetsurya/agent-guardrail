@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Approved architecture baseline / M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending  
+**Status:** Step 5 implementation and Ubuntu/Windows CI validation complete; macOS validation remains pending; public native package distribution is not ready  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -35,7 +35,7 @@ The engine does not own filesystem access, approval persistence, audit history, 
 
 ## 2. Monorepo layout
 
-Proposed layout:
+Current layout:
 
 ```text
 agent-guardrail/
@@ -55,7 +55,7 @@ agent-guardrail/
 └── .github/workflows/
 ```
 
-The `packages/native` package is included in pnpm workspaces. The Rust workspace is managed by Cargo independently. Do not duplicate the existing CLI or MCP server in Rust.
+The `packages/native` package is included in pnpm workspaces. The Rust workspace is managed by Cargo independently. The native addon is platform-specific; build it for the target OS/architecture with `pnpm native:build`. The Core package build output can include the matching binary under `dist/native`; do not reuse that artifact across platforms. Do not duplicate the existing CLI or MCP server in Rust.
 
 ## 3. Crate responsibilities
 
@@ -85,19 +85,19 @@ The `packages/native` package is included in pnpm workspaces. The Rust workspace
 - Expose a small, versioned API to TypeScript Core.
 
 ### Existing TypeScript packages
-- `core`: load canonical state, normalize inputs, call the native adapter, persist decisions/approved transitions.
+- `core`: load canonical state under the write lock, normalize policy requests, call the native adapter, validate the response binding, and remain the only owner of approval workflow and persistence.
 - `cli`: render results and provide JSON output.
 - `mcp-server`: expose the same Core operation through existing MCP tools.
 
 ## 4. Data flow
 
-1. TypeScript Core loads validated state from `.agentguardrail/`.
+1. TypeScript Core loads validated state from `.agentguardrail/` while holding the same write lock used for the protected mutation.
 2. Core constructs a versioned, normalized policy request.
 3. The native adapter passes the request to Rust.
 4. Rust validates the contract and evaluates policy without I/O.
 5. Rust returns a structured decision.
 6. TypeScript Core maps the result to existing domain errors or workflow responses.
-7. Only the existing TypeScript service performs approved state mutations and writes canonical files.
+7. The TypeScript service verifies the response contract, policy version, scope version, and proposal ID against the request. Only then does it perform the approved state mutation and write canonical files.
 
 ## 5. Contract
 
@@ -128,7 +128,7 @@ Do not place timestamps or random IDs in the pure decision output. The TypeScrip
 - No clock, filesystem, network, environment-variable, or random-number access in the policy crate.
 - Same normalized request and policy version produce the same decision.
 - The evaluator validates declared structured context; it does not infer the truth of natural-language claims.
-- The evaluator cannot prove that a `user_confirmed` boolean originated from an actual human interaction. That remains an application/host trust boundary documented in the existing security model.
+- The evaluator cannot prove that an approval attestation originated from a human. The Core constructs the consistency DTO only after its process-owned TTY approval flow; this remains a local workflow boundary, not cryptographic identity proof.
 - `ALLOW` means policy checks passed; it does not imply execution or external enforcement.
 - Strong execution control still depends on host-native hooks, permissions, or OS sandboxing.
 
@@ -146,6 +146,7 @@ The TypeScript Core remains responsible for locking, revisions, backups, atomic 
 - Define the initial support matrix explicitly (Linux GNU x64, macOS x64/arm64, Windows x64); add other targets only when CI and release artifacts exist.
 - If the native binary is unavailable, return an actionable `NATIVE_ENGINE_UNAVAILABLE` error. Do not silently claim that Rust evaluation occurred or silently fall back to a different implementation.
 - Keep the public Core/CLI/MCP contracts independent of NAPI-specific details.
+- **Packaging limitation:** `pnpm native:build` stages the current host's loader and `.node` binary under `packages/core/dist/native`; the release pack check verifies both files are present in the Core tarball. This makes a tarball host-target-specific, not portable across operating systems/architectures. The private `@agent-guardrail/native` workspace package is not a public platform selector, and Core does not yet resolve platform-specific optional dependencies. Before a cross-platform public release, publish platform-specific optional native packages (or an equivalent supported install mechanism) and validate each target's install/load path.
 
 ## 9. Testing strategy
 
@@ -168,12 +169,20 @@ Performance:
 
 ## 10. CI and release
 
-Extend the current GitHub Actions pipeline with:
+The CI pipeline includes:
 - Rust stable toolchain setup.
 - Cargo fmt, clippy, and test checks.
-- NAPI native build/test matrix.
+- NAPI native library build and policy smoke tests on Ubuntu and Windows. The separate macOS workflow is configured for manual/scheduled execution, but a successful macOS run has not yet been verified for this release candidate.
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
 - Native package smoke tests before release.
 - Platform artifacts and checksums in release bundles.
 
-Do not publish native packages until all supported platform artifacts are built and tested.
+The first Core integration is limited to scope proposal creation and approved scope-change application. Generic tool/action evaluation still fails closed because the v1 request does not carry structured action classification. `ALLOW` is policy clearance only, never proof of human identity, state persistence, or external execution. Do not publish native packages until all supported platform artifacts are built and tested.
+
+
+## 11. Release-candidate verification status
+
+- Ubuntu: Rust formatting, Clippy, Rust tests, workspace checks, NAPI smoke test, and release readiness/npm pack checks passed on the current Step 5 PR head.
+- Windows: Rust formatting, Clippy, Rust tests, workspace checks, and NAPI smoke test passed. The release readiness/npm pack step is intentionally skipped on Windows.
+- macOS: workflow is configured, but no successful macOS run is available as evidence for this release candidate.
+- Public npm distribution: blocked until the platform-specific native package/install contract is implemented and validated. The private workspace package is sufficient for monorepo CI only.

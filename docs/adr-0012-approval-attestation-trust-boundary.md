@@ -1,6 +1,6 @@
 # ADR-0012 — Approval attestation trust boundary
 
-**Status:** Proposed  
+**Status:** Accepted for local MVP; cryptographic receipt authority deferred  
 **Scope:** Approval provenance for protected state transitions and future governed tool execution
 
 ## Context
@@ -15,7 +15,7 @@ The MCP adapter rejects approval actions. Rust's `ApprovalAttestation` is intent
 
 A boolean such as `user_confirmed: true`, a caller-selected source enum, or a self-asserted identity must never grant approval. A TTY check is a useful workflow safeguard, but is not cryptographic identity proof and does not defend against a compromised local process.
 
-## Decision proposal
+## Decision
 
 Keep policy evaluation pure and move approval authenticity, expiry, revocation, and one-time consumption to a trusted, stateful approval boundary owned by the TypeScript Core initially.
 
@@ -43,6 +43,8 @@ A future receipt must be issued by the trusted approval authority, not construct
 - receipt format/version.
 
 The authority must reject unknown issuers/audiences, invalid signatures or MACs, expired/revoked receipts, mismatched bindings, and stale policy/state context. Canonicalization must be deterministic and versioned; hashing raw, non-canonical JSON is not sufficient.
+
+This receipt authority is a future design requirement, not part of the current local MVP implementation. The current TTY flow remains a documented workflow safeguard only.
 
 A cryptographically signed receipt is not, by itself, proof of a human. It proves that the configured issuer issued the receipt. The issuer must only issue after a trusted human-interaction flow. On a local-only deployment, the trust assumption is the integrity of the local CLI process and OS user session; document this limitation rather than overstating identity assurance.
 
@@ -119,7 +121,7 @@ The first Core API hardening slice is implemented on branch `feat/core-owned-app
 - Approved briefs cannot be edited in place through `saveBrief`; the Core service rejects the write instead of silently downgrading the approved record to draft. Approved scopes already reject in-place replacement.
 - Core domain tests mock the internal prompt boundary for state-transition and stale-revision cases. Separate integration regressions verify that non-TTY callers cannot approve a brief, scope, or scope proposal, and cannot erase persisted approved scope through destructive overwrite.
 
-This closes the specific caller-controlled boolean path. It does not provide cryptographic proof of human identity, defend against malicious code executing in the same process, or solve multi-user remote approval. Those remain explicit limitations and future work. The branch is awaiting review; no PR has been merged. The follow-up adversarial validation is tracked below, and the CI state for each commit must be checked independently before merge.
+This closes the specific caller-controlled boolean path. It does not provide cryptographic proof of human identity, defend against malicious code executing in the same process, or solve multi-user remote approval. Those remain explicit limitations and future work. The branch is awaiting review; no PR has been merged. The follow-up adversarial validation and Step 5 integration are recorded below. CI evidence is commit-specific and must be checked independently before merge.
 
 
 
@@ -147,9 +149,9 @@ Regression tests cover draft-scope rejection without changing proposal or scope 
 
 ### Remaining consistency boundaries
 
-- The Rust evaluator remains a standalone deterministic policy component. The existing TypeScript Core scope-change path does not yet invoke it; wiring the Rust evaluator into the Core decision path is reserved for the dedicated integration step. No production authorization claim is made on the basis of Rust `ALLOW` today.
+- At the time of this Step 3 review, the Rust evaluator was standalone. Step 5 subsequently integrated it through NAPI-RS into the TypeScript Core alignment service for scope-proposal creation and approved scope-change application only. The evaluator is not a general-purpose tool/action authorization gateway, and Rust `ALLOW` remains policy clearance—not approval authenticity, persistence success, or execution authorization.
 - Core applies an approved proposal by writing the proposal record and then the scope record while holding the write lock. Each file write is atomic, but the pair is not a crash-atomic multi-file transaction. A process or host failure between the two writes can leave the proposal and scope out of sync. This remains a durability gap for the adversarial validation and transaction-design work; a write lock alone does not make multiple filesystem renames transactional.
-- The Rust contract validates normalized requests, while the Core remains the source of persisted state and human approval. The future integration must build evaluator inputs from freshly loaded canonical Core state under the same mutation boundary, bind the exact proposal and scope revisions, and treat `ALLOW` as policy clearance only—not as proof of approval authenticity or completed execution.
+- The Rust contract validates normalized requests, while the Core remains the source of persisted state and human approval. Step 5 implements the integration by building evaluator inputs from freshly loaded canonical Core state under the same mutation boundary and binding the exact proposal and scope revisions. `ALLOW` remains policy clearance only—not proof of approval authenticity or completed execution.
 
 
 ## Step 4 — adversarial validation
@@ -164,9 +166,26 @@ The current idempotency store is intentionally bounded to the most recent 200 co
 
 - **Replay:** covered for MCP idempotency-key reuse with changed parameters and for repeated scope-proposal decisions.
 - **TOCTOU / concurrent mutation:** the proposal decision path reads the current proposal and scope, obtains Core terminal approval, and commits while retaining the same cross-process write lock. The concurrency regressions verify serialized duplicate approval attempts and hold a competing Core write while the human approval prompt is pending, proving that the approved proposal snapshot cannot be changed by a cooperating writer between prompt and commit. This only coordinates cooperating AgentGuardrail writers; it does not defend against hostile same-user filesystem mutation.
-- **Parameter manipulation:** MCP decision routes remain unable to approve or apply a proposal. The Core applies the persisted proposal delta rather than accepting a caller-supplied delta at decision time. The Rust evaluator remains a pure consistency checker and is not yet wired into Core; its `ALLOW` result must not be treated as an approval receipt or execution authorization.
+- **Parameter manipulation:** MCP decision routes remain unable to approve or apply a proposal. The Core applies the persisted proposal delta rather than accepting a caller-supplied delta at decision time. The Rust evaluator is wired into scope-proposal creation and approved application as a pure policy consistency check; its `ALLOW` result must not be treated as an approval receipt or execution authorization.
 - **Privilege escalation:** the existing Core/MCP boundary rejects caller-supplied approval claims and does not expose approval through MCP. This is workflow authorization, not OS-level identity isolation.
 - **Crash consistency:** not closed in this step. Scope proposal and scope state are still two separately atomic file writes, so a process crash between them can leave inconsistent records. A journaled/recoverable transaction or a single atomic aggregate record is required before claiming crash-atomicity.
 - **Hostile filesystem races:** path-based Node.js checks and the cooperative lock do not eliminate races against another process running as the same OS user. The product remains explicitly not an OS sandbox.
 
 No claim is made that replay protection, cryptographic human identity, remote approval, crash-atomic multi-file transactions, or universal execution enforcement is solved by this step.
+
+
+## Step 5 — Rust policy evaluator in the Core decision path
+
+The NAPI-RS binding and strict TypeScript adapter are now connected to the Core alignment service for two operations: scope-proposal creation and approved scope-change application.
+
+Core remains the trusted application boundary:
+- It loads the current scope and proposal from canonical storage while holding the existing write lock.
+- It constructs normalized, versioned evaluator input from those persisted records; callers do not supply evaluator state or approval fields.
+- For an approved transition, Core obtains process-owned TTY confirmation before constructing the consistency-only `ApprovalAttestation` internally.
+- Rust evaluates the exact proposal ID/revision and scope version. Core verifies the response contract/policy versions, outcome, scope version, and proposal ID before writing canonical state.
+- Native load errors, malformed responses, version mismatches, policy denials, and `REQUIRE_APPROVAL` fail closed. There is no JavaScript policy fallback.
+- Core remains solely responsible for approval workflow, locking, persistence, and audit. Rust `ALLOW` is policy clearance only.
+
+Regression coverage verifies that policy denial, mismatched response context, and terminal approval denial leave the pending proposal and scope unchanged. The NAPI smoke test exercises approved application context, missing approval, stale proposal revision, and stale scope revision through the compiled native module.
+
+This integration does not add cryptographic human identity proof, crash-atomic multi-file persistence, general tool/action classification, or external execution enforcement. Generic action evaluation remains fail-closed under contract v1. The two-file proposal/scope write remains a documented crash-consistency gap.
