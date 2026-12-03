@@ -1,17 +1,26 @@
 name: macOS Compatibility
 
 on:
+  pull_request:
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"
+
+concurrency:
+  group: macos-compatibility-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   macos:
-    name: Checks (macos-latest)
-    runs-on: macos-latest
+    name: Checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -63,3 +72,6 @@ jobs:
 
       - name: Smoke test NAPI native module
         run: pnpm native:smoke
+
+      - name: Verify release readiness & native package tarballs
+        run: pnpm verify:release

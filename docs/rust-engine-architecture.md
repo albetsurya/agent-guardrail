@@ -1,6 +1,6 @@
 # AgentGuardrail Rust Engine — Technical Architecture
 
-**Status:** Step 5 implementation and Ubuntu/Windows CI validation complete; macOS validation remains pending; public native package distribution is not ready  
+**Status:** Step 7 implementation and four-target CI validation complete; npm 0.1.4 publication pending  
 **Repository:** Existing `albetsurya/agent-guardrail` monorepo  
 **Deployment:** Hybrid (Rust library + NAPI-RS Node binding)  
 **UI:** Existing TypeScript CLI  
@@ -43,7 +43,11 @@ agent-guardrail/
 │   ├── core/                 # Existing TS domain and application services
 │   ├── cli/                  # Existing agent-guard CLI
 │   ├── mcp-server/           # Existing MCP adapter
-│   └── native/               # NAPI-RS JS package/loader and TypeScript types
+│   ├── native/               # Public NAPI platform selector and TypeScript types
+│   ├── native-linux-x64-gnu/ # Linux x64 GNU binary package
+│   ├── native-darwin-x64/    # macOS Intel binary package
+│   ├── native-darwin-arm64/  # macOS Apple Silicon binary package
+│   └── native-win32-x64-msvc/ # Windows x64 MSVC binary package
 ├── rust/
 │   ├── Cargo.toml            # Cargo workspace
 │   ├── crates/
@@ -55,7 +59,7 @@ agent-guardrail/
 └── .github/workflows/
 ```
 
-The `packages/native` package is included in pnpm workspaces. The Rust workspace is managed by Cargo independently. The native addon is platform-specific; build it for the target OS/architecture with `pnpm native:build`. The Core package build output can include the matching binary under `dist/native`; do not reuse that artifact across platforms. Do not duplicate the existing CLI or MCP server in Rust.
+The `packages/native` selector and four `packages/native-*` binary packages are included in pnpm workspaces. The Rust workspace is managed by Cargo independently. `pnpm native:build` compiles for the current runner and writes the `.node` artifact only into its matching platform package. Core depends on the selector; do not copy or reuse a binary across platforms. Do not duplicate the existing CLI or MCP server in Rust.
 
 ## 3. Crate responsibilities
 
@@ -140,7 +144,7 @@ The TypeScript Core remains responsible for locking, revisions, backups, atomic 
 
 ## 8. NAPI-RS packaging
 
-- Publish a small `@agent-guardrail/native` package and platform-specific binary packages as needed by NAPI-RS packaging conventions.
+- Publish platform binary packages first, then `@agent-guardrail/native`, then `@agent-guardrail/core` (and CLI/MCP packages) at the same version. Consumers must not receive a selector version before all referenced optional packages exist.
 - Build and test supported targets in CI before publishing.
 - Start with the repository's existing Node.js 22 baseline.
 - Define the initial support matrix explicitly (Linux GNU x64, macOS x64/arm64, Windows x64); add other targets only when CI and release artifacts exist.
@@ -172,7 +176,7 @@ Performance:
 The CI pipeline includes:
 - Rust stable toolchain setup.
 - Cargo fmt, clippy, and test checks.
-- NAPI native library build and policy smoke tests on Ubuntu and Windows. The separate macOS workflow is configured for manual/scheduled execution, but a successful macOS run has not yet been verified for this release candidate.
+- NAPI native library build and policy smoke tests on Ubuntu, Windows, and a separate macOS Intel/Apple Silicon matrix triggered by pull requests, pushes, manual dispatch, and schedule.
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
 - Native package smoke tests before release.
 - Platform artifacts and checksums in release bundles.
@@ -182,7 +186,8 @@ The first Core integration is limited to scope proposal creation and approved sc
 
 ## 11. Release-candidate verification status
 
-- Ubuntu: Rust formatting, Clippy, Rust tests, workspace checks, NAPI smoke test, and release readiness/npm pack checks passed on the current Step 5 PR head.
-- Windows: Rust formatting, Clippy, Rust tests, workspace checks, and NAPI smoke test passed. The release readiness/npm pack step is intentionally skipped on Windows.
-- macOS: workflow is configured, but no successful macOS run is available as evidence for this release candidate.
-- Public npm distribution: blocked until the platform-specific native package/install contract is implemented and validated. The private workspace package is sufficient for monorepo CI only.
+- Linux x64 GNU: native build, NAPI smoke, and release tarball checks passed on the latest full validation run.
+- Windows x64 MSVC: native build, NAPI smoke, and test suite passed; tar-based release pack verification is intentionally skipped on Windows.
+- macOS x64 and arm64: Rust formatting, Clippy, Rust tests, workspace checks, NAPI smoke tests, and release tarball verification passed in the macOS matrix.
+- All four declared native targets have successful matching CI runs. The Windows job skips tar-based release verification; its native build, smoke test, and test suite passed.
+- The package manifests are versioned 0.1.4 because the published MCP server already has a 0.1.3 release. Registry installation remains unverified until the ordered 0.1.4 publication and a clean consumer-install smoke test.

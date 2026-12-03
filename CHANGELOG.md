@@ -7,13 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Added an npm platform selector with optional native packages for Linux x64 GNU/glibc, macOS x64/arm64, and Windows x64 MSVC. Core now resolves the Rust evaluator through this selector; unsupported targets fail closed.
+- Added native build and package verification for the matching platform artifact in CI.
 - Integrated the Rust policy evaluator through NAPI-RS into Core scope-proposal creation and approved scope-change application; Core retains human approval, locking, audit, and persistence.
 
 ### Security
 - Hardened Core-owned approval boundaries and MCP idempotency request binding. Idempotency retention is bounded; it is not a permanent one-time nonce ledger.
 
 ### Notes
-- The Core tarball stages the native binary built for the packaging host, and release verification checks that it is present. Cross-platform public distribution remains pending platform-specific native packages or an equivalent install mechanism.
+- The 0.1.4 workspace packages use a public native selector and platform-specific optional binaries. Publish the four platform packages first, then the selector, Core, CLI, and MCP server. Do not publish the selector until every referenced binary package exists.
 
 ## [0.1.3] - 2026-12-01
 

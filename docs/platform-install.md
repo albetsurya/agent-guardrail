@@ -50,7 +50,7 @@ pnpm native:build
 pnpm native:smoke
 ```
 
-Then replace `"npx", ["-y", "@agent-guardrail/mcp-server"]` with `"node", ["/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"]`. The native addon must be built for the local OS/architecture; do not copy a `.node` binary from another platform. This is a development-from-checkout workflow, not proof that public npm packages currently install the native addon.
+Then replace `"npx", ["-y", "@agent-guardrail/mcp-server"]` with `"node", ["/ABSOLUTE/PATH/TO/agent-guardrail/packages/mcp-server/dist/index.js"]`. The native addon must be built for the local OS/architecture; do not copy a `.node` binary from another platform. The build writes the addon into the matching `packages/native-*` workspace package.
 
 ## Claude Code
 
@@ -74,7 +74,7 @@ Configure the local server under `mcp.servers` in `opencode.json`/`opencode.json
 
 ## Important limitations
 
-- The build stages the current host's native addon into the Core package tarball. That artifact is host/architecture-specific; it is not a cross-platform package. Until platform-specific optional packages or an equivalent install selector are published and validated, do not assume one public Core tarball supports Linux, Windows, and macOS.
+- `@agent-guardrail/core` depends on the `@agent-guardrail/native` selector, which declares platform-specific optional dependencies. The selector supports Linux x64 GNU, macOS x64/arm64, and Windows x64 MSVC. npm/pnpm installs the matching optional package; the selector rejects unsupported targets and missing binaries with `NATIVE_ENGINE_UNAVAILABLE`. Linux musl, Linux ARM64, Windows ARM64, and other architectures are not supported by this release candidate.
 
 - MCP gives agents access to AgentGuardrail state and controlled operations; it does not intercept every file edit or terminal action performed by every host.
 - Native hooks differ by host and must be verified separately.

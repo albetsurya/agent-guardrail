@@ -32,4 +32,16 @@ Do not state that a platform integration is fully runtime-verified until it has 
 
 ## Rust native addon compatibility
 
-The Rust/NAPI addon is currently validated in the repository CI on Ubuntu and Windows. The separate macOS workflow is configured but has no successful run verified for the current release candidate. These build checks are distinct from live compatibility testing inside each AI host. The Core tarball can include the native binary built for the packaging host, but this artifact is not portable across OS/architectures. A supported cross-platform public install selector remains pending; see [Rust Engine Technical Architecture](rust-engine-architecture.md).
+The Rust/NAPI addon is packaged as four optional platform packages selected by `@agent-guardrail/native`. CI validates the native build, NAPI load, and npm tarball for the current runner. These checks are distinct from live compatibility testing inside each AI host. See the support matrix below and [Rust Engine Technical Architecture](rust-engine-architecture.md).
+
+ 
+## Rust native package support matrix
+
+| Runtime target | Native package | Status in Step 7 |
+|---|---|---|
+| Linux x64 GNU/glibc | `@agent-guardrail/native-linux-x64-gnu` | Linux x64 GNU CI passed: native build, NAPI smoke, tests, and npm pack verification |
+| macOS x64 | `@agent-guardrail/native-darwin-x64` | macOS Intel CI passed: native build, NAPI smoke, tests, and npm pack verification |
+| macOS arm64 | `@agent-guardrail/native-darwin-arm64` | macOS Apple Silicon CI passed: native build, NAPI smoke, tests, and npm pack verification |
+| Windows x64 MSVC | `@agent-guardrail/native-win32-x64-msvc` | Windows x64 CI passed: native build, NAPI smoke, and tests; tar-based pack verification skipped |
+
+The public selector package `@agent-guardrail/native` uses optional dependencies and selects the matching binary at runtime. Linux musl, Linux ARM64, Windows ARM64, and other targets are explicitly unsupported. A missing optional dependency fails closed; there is no TypeScript policy fallback. CI success is required before treating a target as validated.

@@ -1,19 +1,36 @@
 {
   "name": "@agent-guardrail/native",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.1.4",
+  "license": "MIT",
+  "description": "Platform selector for the AgentGuardrail Rust policy engine.",
   "type": "module",
-  "main": "./index.js",
+  "main": "./index.cjs",
   "types": "./index.d.ts",
   "exports": {
     ".": {
       "types": "./index.d.ts",
-      "import": "./index.js"
+      "import": "./index.js",
+      "require": "./index.cjs"
     }
   },
   "files": [
     "index.js",
-    "index.d.ts",
-    "agent_guardrail_native.node"
-  ]
+    "index.cjs",
+    "index.d.ts"
+  ],
+  "optionalDependencies": {
+    "@agent-guardrail/native-linux-x64-gnu": "workspace:0.1.4",
+    "@agent-guardrail/native-darwin-x64": "workspace:0.1.4",
+    "@agent-guardrail/native-darwin-arm64": "workspace:0.1.4",
+    "@agent-guardrail/native-win32-x64-msvc": "workspace:0.1.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/albetsurya/agent-guardrail.git",
+    "directory": "packages/native"
+  },
+  "homepage": "https://github.com/albetsurya/agent-guardrail#readme",
+  "publishConfig": {
+    "access": "public"
+  }
 }

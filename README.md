@@ -187,7 +187,7 @@ node scripts/skills.mjs install --target claude-code --dest /PATH/TO/TARGET/PROJ
 - **Token-Efficient MCP Contract**: Only 6 cohesive tools (~77% fewer tool definitions than naive 1:1 mappings) preserve LLM context window space alongside other MCP servers.
 - **Zero Cloud & Zero Telemetry**: 100% local-first execution; `src/` contains zero network clients or arbitrary shell execution (`child_process` banned in core/server source via AST security tests).
 - **Clean Packaging**: Publishable workspace tarballs exclude test suites, `.tsbuildinfo`, `.env`, and runtime state.
-- **Rust integration boundary**: The Rust evaluator is invoked by Core for scope governance only. The build stages the current host's native binary into the Core tarball, and release verification now checks that artifact. However, a tarball built on one OS/architecture does not provide the correct binary for every other platform; a supported per-platform package/install matrix is still required before a cross-platform public release. See [Rust Engine Technical Architecture](docs/rust-engine-architecture.md) before treating npm installation as Rust-enabled.
+- **Rust integration boundary**: Core resolves the Rust evaluator through `@agent-guardrail/native`, which selects an optional platform package for Linux x64 GNU, macOS x64/arm64, or Windows x64 MSVC. Unsupported targets and missing optional binaries fail closed; no JavaScript policy fallback is used. The evaluator currently governs scope changes only—not arbitrary tool execution. See [Rust Engine Technical Architecture](docs/rust-engine-architecture.md).
 
 ---
 
