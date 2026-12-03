@@ -13,6 +13,11 @@ on:
       - "scripts/build-native.mjs"
       - "rust/Cargo.lock"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to resume (for example v0.1.4)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -27,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +57,14 @@ jobs:
               exit 1
             fi
           elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "::error::Resume dispatch must run from the main branch."
+              exit 1
+            fi
+            if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+              echo "::error::Resume dispatch must use the current main commit."
+              exit 1
+            fi
             tag="${{ inputs.release_tag }}"
             if [[ "$tag" != "v$version" ]]; then
               echo "::error::Requested tag $tag must match workspace version v$version."
@@ -246,7 +260,7 @@ jobs:
 
   github-release:
     name: Create GitHub Release
-    needs: registry-smoke
+    needs: [prepare, registry-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -263,5 +277,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd dist/release && sha256sum --check SHA256SUMS.txt)
-          gh release create "${{ needs.prepare.outputs.tag }}" dist/release/* \
-            --verify-tag --title "AgentGuardrail ${{ needs.prepare.outputs.tag }}" --notes-file dist/release/RELEASE-NOTES.md
+          tag="${{ needs.prepare.outputs.tag }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/release/* --clobber
+            gh release edit "$tag" --title "AgentGuardrail $tag" --notes-file dist/release/RELEASE-NOTES.md
+          else
+            gh release create "$tag" dist/release/* \
+              --verify-tag --title "AgentGuardrail $tag" --notes-file dist/release/RELEASE-NOTES.md
+          fi
