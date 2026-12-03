@@ -17,16 +17,22 @@ function makeBufferStream(): { stream: PassThrough; read: () => string } {
   return { stream, read: () => chunks.join('') };
 }
 
-async function execCli(root: string, args: string[], interactiveInput?: string, extraCtx: { homeDir?: string } = {}) {
+async function execCli(
+  root: string,
+  args: string[],
+  interactiveInput?: string,
+  extraCtx: { homeDir?: string; isTTY?: boolean } = {},
+) {
   const out = makeBufferStream();
   const err = makeBufferStream();
-  const input = new PassThrough();
+  const input = new PassThrough() as PassThrough & { isTTY?: boolean };
+  if (extraCtx.isTTY) Object.defineProperty(input, 'isTTY', { value: true });
   if (interactiveInput !== undefined) {
     input.end(interactiveInput);
   }
   const code = await runCli(['node', 'agent-guard', ...args], {
     projectRoot: root,
-    ...extraCtx,
+    ...(extraCtx.homeDir === undefined ? {} : { homeDir: extraCtx.homeDir }),
     stdout: out.stream,
     stderr: err.stream,
     streams: interactiveInput !== undefined ? { input, output: out.stream } : undefined,
@@ -70,8 +76,8 @@ describe('AgentGuardrail CLI', () => {
     const res = await execCli(root, ['init', '--interactive'], answers);
     expect(res.code).toBe(0);
     expect(res.stdout).toContain('Initialized AgentGuardrail project "Course Booking"');
-    expect(res.stdout).toContain('Project Brief [approved]');
-    expect(res.stdout).toContain('Scope [approved]');
+    expect(res.stdout).toContain('Project Brief [draft]');
+    expect(res.stdout).toContain('Scope [draft]');
 
     const status = await execCli(root, ['status']);
     expect(status.code).toBe(0);
@@ -95,11 +101,13 @@ describe('AgentGuardrail CLI', () => {
     // Brief & scope setup
     await execCli(root, ['brief', 'set', '--outcome', 'Ship MVP', '--target-user', 'Creators', '--problem', 'Drift']);
     expect((await execCli(root, ['brief', 'approve'])).code).toBe(3);
-    expect((await execCli(root, ['brief', 'approve', '--confirm'])).code).toBe(0);
+    expect((await execCli(root, ['brief', 'approve', '--confirm'])).code).toBe(2);
+    expect((await execCli(root, ['brief', 'approve'], 'yes\n', { isTTY: true })).code).toBe(0);
     expect((await execCli(root, ['brief', 'validate'])).code).toBe(0);
 
     await execCli(root, ['scope', 'set', '--in-scope', 'Auth', 'Booking', '--non-goal', 'Payments']);
-    expect((await execCli(root, ['scope', 'approve', '--confirm'])).code).toBe(0);
+    expect((await execCli(root, ['scope', 'approve'])).code).toBe(3);
+    expect((await execCli(root, ['scope', 'approve'], 'yes\n', { isTTY: true })).code).toBe(0);
 
     // Milestones & tasks
     const mRes = await execCli(root, ['milestone', 'add', '--title', 'MVP', '--outcome', 'Core works', '--json']);
@@ -166,7 +174,7 @@ describe('AgentGuardrail CLI', () => {
     ]);
     const proposal = JSON.parse(pRes.stdout) as { id: string };
     expect((await execCli(root, ['scope', 'approve', proposal.id])).code).toBe(3);
-    expect((await execCli(root, ['scope', 'approve', proposal.id, '--confirm'])).code).toBe(0);
+    expect((await execCli(root, ['scope', 'approve', proposal.id], 'yes\n', { isTTY: true })).code).toBe(0);
 
     const p2Res = await execCli(root, [
       'scope',
@@ -178,7 +186,8 @@ describe('AgentGuardrail CLI', () => {
       '--json',
     ]);
     const p2 = JSON.parse(p2Res.stdout) as { id: string };
-    expect((await execCli(root, ['scope', 'reject', p2.id, '--confirm'])).code).toBe(0);
+    expect((await execCli(root, ['scope', 'reject', p2.id])).code).toBe(3);
+    expect((await execCli(root, ['scope', 'reject', p2.id], 'yes\n', { isTTY: true })).code).toBe(0);
 
     expect(
       (

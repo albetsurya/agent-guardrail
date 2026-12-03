@@ -19,6 +19,7 @@ AgentGuardrail keeps AI-assisted software projects aligned with a human-approved
 13. No hidden telemetry, background monitoring, or network calls by default.
 14. The canonical MVP store is JSON/Markdown under `.agentguardrail/`. Do not add SQLite, Drizzle or another database without an approved ADR; any future index must be rebuildable from canonical files.
 15. Use the official MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and verify current APIs before changing server transport or lifecycle code.
+16. The approved Rust workspace is a pure deterministic policy evaluator only. Keep project state, filesystem storage, human approval workflow, CLI/MCP orchestration, and audit persistence in the existing TypeScript Core. Do not add Rust filesystem/network I/O or claim universal execution enforcement.
 
 ## Engineering workflow
 - Inspect the existing repository before changing files.
@@ -29,3 +30,8 @@ AgentGuardrail keeps AI-assisted software projects aligned with a human-approved
 
 ## Definition of done
 A change is done only when its acceptance criteria are met, relevant tests pass, verification evidence is recorded, documentation is updated, and the final report clearly lists limitations and unverified items.
+
+
+## Rust Anything skill
+
+When working on the approved Rust evaluator, read `.agents/skills/rust-anything/AGENTGUARDRAIL.md` before consulting the vendored Rust Anything skill. The project-specific boundary is authoritative and narrows the upstream workflow. Use only the TypeScript/NAPI-RS interoperability guidance that fits the approved architecture; never initiate whole-app migration or rewrite TypeScript ownership boundaries.

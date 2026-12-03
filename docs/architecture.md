@@ -140,3 +140,48 @@ Targets: Claude Code, Codex, Cursor, Antigravity and OpenCode. Begin with generi
 - Host adapter interface for native hooks and skill installation.
 - Optional read-only Git/project inventory.
 - Optional local UI only after CLI/MCP usage validates the workflow.
+
+## 12. Rust policy-evaluation subsystem (approved extension)
+
+The architecture above remains the application architecture. A Rust subsystem is added only for deterministic policy evaluation; it does not replace the TypeScript domain core or filesystem store.
+
+```text
+Existing CLI / Existing MCP Server
+              |
+       TypeScript Core
+              |
+       PolicyEnginePort
+              |
+        NAPI-RS binding
+              |
+       Rust policy evaluator
+              |
+       structured decision
+              |
+       TypeScript Core
+          /       \
+  filesystem   approval workflow
+```
+
+Proposed repository layout:
+
+```text
+packages/
+├── core/
+├── cli/
+├── mcp-server/
+└── native/             # NAPI-RS JS loader and TS declarations
+
+rust/
+├── Cargo.toml
+├── crates/
+│   ├── ag-domain/
+│   └── ag-policy/
+└── bindings/
+    └── node/
+```
+
+The Rust crates are pure and have no filesystem, network, clock, or environment-variable access. TypeScript loads canonical state, constructs a versioned request, calls the native evaluator, maps the result, and owns all persistence and approval transitions. The engine validates structured claims; it does not understand arbitrary natural language or independently prove that a `user_confirmed` attestation came from a human.
+
+Detailed boundaries, contract shape, testing, and packaging are documented in [Rust Engine Technical Architecture](rust-engine-architecture.md).
+

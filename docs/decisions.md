@@ -41,3 +41,34 @@ Before the `v0.1.0` public release, the MCP adapter surface was consolidated fro
 **Status:** Accepted
 
 Adopt optional quality-filter skills (`anti-slop-code` and `anti-slop-copywriting`, adapted under MIT license from `miqdadbadjuber/anti-slop`) as opt-in canonical Agent Skills without expanding the 6-tool MCP contract, `.agentguardrail/` schema, or Node.js-only runtime (no Python helper scripts). Default project skill installation installs only the 4 core workflow skills; users opt in via `--with-antislop`, `--include-optional`, or `--skills`.
+
+## ADR-0008 — Rust as a pure policy-evaluation subsystem
+
+**Status:** Accepted; M1 domain foundation CI-verified; M2 pure evaluator implemented, CI verification pending
+
+Add a Rust workspace as an adjunct to the existing TypeScript product. Rust owns deterministic evaluation of versioned, normalized policy requests only. The existing TypeScript Core remains the application orchestrator and owner of project state, filesystem persistence, approval workflow, audit persistence, and compatibility contracts. Rust does not infer natural-language intent, execute actions, or provide a universal sandbox. See [Rust Engine PRD](rust-engine-prd.md) and [Technical Architecture](rust-engine-architecture.md).
+
+## ADR-0009 — Hybrid Rust and Node integration through NAPI-RS
+
+**Status:** Accepted; implementation not started
+
+Expose the pure Rust evaluator to Node.js through a small NAPI-RS binding and a dedicated `@agent-guardrail/native` workspace package. The existing CLI and MCP server continue to call the same TypeScript Core adapter. Native package availability must be explicit; do not silently report Rust evaluation when the native module is unavailable. Supported platform artifacts must be built and tested before publication.
+
+## ADR-0010 — Existing CLI remains the only CLI experience
+
+**Status:** Accepted; implementation not started
+
+Keep `agent-guard` as the sole user-facing CLI. Add a policy-oriented command group only after checking for command conflicts. Do not introduce a parallel Rust CLI or web dashboard in the MVP. The existing `agent-guard audit` command remains reserved for the Anti-Slop static scanner. See [CLI UX Specification](rust-engine-ux-cli.md).
+
+## ADR-0011 — Rust workspace inside the existing monorepo
+
+**Status:** Accepted; M1 workspace scaffold implemented and CI-verified (17 Rust unit tests)
+
+Keep `packages/core`, `packages/cli`, and `packages/mcp-server` intact. Add a Cargo workspace under `rust/` and a Node package under `packages/native/`. The pnpm workspace remains responsible for JavaScript packages; Cargo manages Rust crates independently. The canonical project state remains JSON/Markdown under `.agentguardrail/`.
+
+
+## ADR-0012 — Approval attestation trust boundary
+
+**Status:** Proposed; implementation not authorized
+
+Keep approval authenticity, expiry, revocation, replay prevention, and atomic consumption in a trusted, stateful TypeScript Core boundary. Caller-supplied booleans and self-asserted source fields are never proof of human approval. The Rust evaluator remains pure and accepts only consistency context today; any future validated claims must be constructed by the trusted boundary. See [Approval Attestation Trust Boundary](adr-0012-approval-attestation-trust-boundary.md).

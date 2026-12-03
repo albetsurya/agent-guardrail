@@ -1,0 +1,13 @@
+[package]
+name = "ag-policy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Pure deterministic policy evaluation for AgentGuardrail."
+
+[dependencies]
+ag-domain = { path = "../ag-domain" }
+
+[dev-dependencies]
+serde_json.workspace = true

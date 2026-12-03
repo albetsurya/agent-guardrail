@@ -209,11 +209,14 @@ describe('AgentGuardrail MCP stdio server', () => {
       });
       expect(noConfirm.result?.isError).toBe(true);
       expect(parseToolText<{ code: string }>(noConfirm).code).toBe('APPROVAL_REQUIRED');
-      const approvedBrief = await client.callTool('guardrail_project', {
+      const bypassBrief = await client.callTool('guardrail_project', {
         action: 'approve_brief',
         user_confirmed: true,
       });
-      expect(parseToolText<{ status: string }>(approvedBrief).status).toBe('approved');
+      expect(bypassBrief.result?.isError).toBe(true);
+      expect(parseToolText<{ code: string }>(bypassBrief).code).toBe('APPROVAL_REQUIRED');
+      const compassAfterBriefAttempt = await client.callTool('guardrail_read', { target: 'compass' });
+      expect(parseToolText<{ brief: { status: string } }>(compassAfterBriefAttempt).brief.status).toBe('draft');
 
       // Save & approve scope
       await client.callTool('guardrail_project', {
@@ -221,7 +224,12 @@ describe('AgentGuardrail MCP stdio server', () => {
         in_scope: ['Auth', 'Class list', 'Booking schedule'],
         non_goals: ['Payment gateway'],
       });
-      await client.callTool('guardrail_project', { action: 'approve_scope', user_confirmed: true });
+      const bypassScope = await client.callTool('guardrail_project', {
+        action: 'approve_scope',
+        user_confirmed: true,
+      });
+      expect(bypassScope.result?.isError).toBe(true);
+      expect(parseToolText<{ code: string }>(bypassScope).code).toBe('APPROVAL_REQUIRED');
 
       // Create milestone + idempotent decision
       const milRes = await client.callTool('guardrail_plan', {
@@ -268,16 +276,32 @@ describe('AgentGuardrail MCP stdio server', () => {
       });
       expect(parseToolText<{ code: string }>(selfApprove).code).toBe('APPROVAL_REQUIRED');
 
-      await client.callTool('guardrail_scope_guard', {
+      const bypassDecision = await client.callTool('guardrail_scope_guard', {
         action: 'decide_change',
         proposal_id: alignBody.proposal.id,
         decision: 'approved',
         user_confirmed: true,
-        note: 'User approved adding checkout',
+        note: 'Caller claims user approved adding checkout',
       });
+      expect(bypassDecision.result?.isError).toBe(true);
+      expect(parseToolText<{ code: string }>(bypassDecision).code).toBe('APPROVAL_REQUIRED');
 
       const scopeRes = await client.callTool('guardrail_read', { target: 'scope' });
-      expect(parseToolText<{ in_scope: string[] }>(scopeRes).in_scope).toContain('Stripe checkout');
+      const scopeAfterMcpAttempts = parseToolText<{
+        status: string;
+        in_scope: string[];
+        pending_proposals: Array<{ id: string; status: string }>;
+      }>(scopeRes);
+      expect(scopeAfterMcpAttempts.status).toBe('draft');
+      expect(scopeAfterMcpAttempts.in_scope).not.toContain('Stripe checkout');
+      expect(scopeAfterMcpAttempts.pending_proposals).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: alignBody.proposal.id,
+            status: 'pending_approval',
+          }),
+        ]),
+      );
 
       // Create task, inspect context, progress through verification gate
       const taskRes = await client.callTool('guardrail_plan', {
@@ -484,13 +508,21 @@ describe('AgentGuardrail MCP stdio server', () => {
             target_user: 'Engineers',
             problem: 'Host switching',
           });
-          await client.callTool('guardrail_project', { action: 'approve_brief', user_confirmed: true });
+          const briefApproval = await client.callTool('guardrail_project', {
+            action: 'approve_brief',
+            user_confirmed: true,
+          });
+          expect(parseToolText<{ code: string }>(briefApproval).code).toBe('APPROVAL_REQUIRED');
           await client.callTool('guardrail_project', {
             action: 'save_scope',
             in_scope: ['Core CLI'],
             non_goals: ['Cloud sync'],
           });
-          await client.callTool('guardrail_project', { action: 'approve_scope', user_confirmed: true });
+          const scopeApproval = await client.callTool('guardrail_project', {
+            action: 'approve_scope',
+            user_confirmed: true,
+          });
+          expect(parseToolText<{ code: string }>(scopeApproval).code).toBe('APPROVAL_REQUIRED');
         }
 
         const compass = await client.callTool('guardrail_read', { target: 'compass' });

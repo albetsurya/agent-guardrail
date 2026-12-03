@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import {
+  ApprovalRequiredError,
   GuardrailError,
   type Milestone,
   ProjectStore,
@@ -88,6 +89,12 @@ function store(): ProjectStore {
   return new ProjectStore(resolveProjectRoot());
 }
 
+export function rejectMcpHumanApproval(action: string): never {
+  throw new ApprovalRequiredError(
+    `MCP action "${action}" cannot approve human-governed changes. Use the interactive AgentGuardrail CLI to obtain explicit human approval.`,
+  );
+}
+
 function requireField<T>(value: T | undefined, field: string, action: string): T {
   if (value === undefined) {
     throw new ValidationError(`${field} is required for action "${action}".`);
@@ -138,7 +145,7 @@ function jsonResource(uri: URL, payload: unknown) {
 const SERVER_INSTRUCTIONS = [
   'Use AgentGuardrail as the project compass before substantial edits.',
   '1. Read state with guardrail_read (target="compass" or "next_action", or "inventory" before initializing an existing codebase).',
-  '2. Evaluate new feature requests with guardrail_scope_guard (action="check_alignment"); never self-approve scope changes (user_confirmed requires explicit human approval).',
+  '2. Evaluate new feature requests with guardrail_scope_guard (action="check_alignment"). MCP callers cannot approve briefs, scopes, or scope changes; use the interactive CLI for human approval.',
   '3. Record real verification evidence via guardrail_verify before calling complete_task, and save a concise handoff via guardrail_handoff before ending a session.',
 ].join(' ');
 
@@ -226,7 +233,8 @@ export function createServer(): McpServer {
   server.registerTool(
     'guardrail_project',
     {
-      description: 'Initialize a project or draft/approve the project brief and MVP scope boundary.',
+      description:
+        'Initialize a project or draft the project brief and MVP scope boundary. Approval is intentionally unavailable through MCP; use the interactive CLI.',
       inputSchema: z.object({
         action: z.enum(['initialize', 'save_brief', 'approve_brief', 'save_scope', 'approve_scope']),
         name: z.string().min(1).max(100).optional(),
@@ -243,7 +251,6 @@ export function createServer(): McpServer {
         in_scope: z.array(z.string()).optional(),
         non_goals: z.array(z.string()).optional(),
         deferred: z.array(z.string()).optional(),
-        user_confirmed: z.boolean().optional(),
         expected_revision: z.number().int().positive().optional(),
         expected_version: z.number().int().positive().optional(),
       }),
@@ -271,7 +278,7 @@ export function createServer(): McpServer {
               args.expected_revision,
             );
           case 'approve_brief':
-            return s.approveBrief(requireField(args.user_confirmed, 'user_confirmed', action), args.expected_revision);
+            return rejectMcpHumanApproval(action);
           case 'save_scope':
             return s.saveScope(
               requireField(args.in_scope, 'in_scope', action),
@@ -280,7 +287,7 @@ export function createServer(): McpServer {
               args.expected_version,
             );
           case 'approve_scope':
-            return s.approveScope(requireField(args.user_confirmed, 'user_confirmed', action), args.expected_version);
+            return rejectMcpHumanApproval(action);
         }
       }),
   );
@@ -403,7 +410,7 @@ export function createServer(): McpServer {
     'guardrail_scope_guard',
     {
       description:
-        'Check request alignment, propose or decide scope changes (never self-approved), or append immutable decisions.',
+        'Check alignment, propose scope changes, or append decisions. All scope-change decisions are CLI-only and require interactive human confirmation.',
       inputSchema: z.object({
         action: z.enum(['check_alignment', 'propose_change', 'decide_change', 'record_decision']),
         request_summary: z.string().min(1).optional(),
@@ -415,7 +422,6 @@ export function createServer(): McpServer {
         reason: z.string().min(1).optional(),
         proposal_id: z.string().min(1).optional(),
         decision: decisionSchema.optional(),
-        user_confirmed: z.boolean().optional(),
         note: z.string().optional(),
         expected_revision: z.number().int().positive().optional(),
         context: z.string().min(1).optional(),
@@ -451,13 +457,7 @@ export function createServer(): McpServer {
               ),
             );
           case 'decide_change':
-            return s.decideScopeChange(
-              requireField(args.proposal_id, 'proposal_id', action),
-              requireField(args.decision, 'decision', action),
-              requireField(args.user_confirmed, 'user_confirmed', action),
-              args.note,
-              args.expected_revision,
-            );
+            return rejectMcpHumanApproval(action);
           case 'record_decision':
             return s.withIdempotency('record_decision', idempotency_key, () =>
               s.recordDecision({
@@ -647,7 +647,7 @@ export function createServer(): McpServer {
               'Start AgentGuardrail discovery.',
               '1. Check guardrail_read (target="compass"); if uninitialized, confirm with the user and call guardrail_project (action="initialize").',
               '2. Ask one concise plain-language question at a time (outcome, target user, problem, primary journey, constraints).',
-              '3. Save drafts via guardrail_project (action="save_brief" / "save_scope"), and ask for explicit approval before calling action="approve_brief" or "approve_scope".',
+              '3. Save drafts via guardrail_project (action="save_brief" / "save_scope"). Do not call approval actions from MCP; direct the human to approve through the interactive CLI.',
               '4. Create the first milestone and small set of initial tasks via guardrail_plan (action="create_milestone" / "create_task"), and finish with guardrail_read (target="next_action").',
             ].join('\n'),
           },
@@ -672,7 +672,7 @@ export function createServer(): McpServer {
               'Before making substantial code changes:',
               '1. Call guardrail_read with target="compass" and target="next_action".',
               '2. Compare any new request against the approved brief and scope.',
-              '3. Call guardrail_scope_guard (action="check_alignment"). If status is scope_change, explain the impact and ask the human for approval via action="decide_change" instead of expanding scope silently.',
+              '3. Call guardrail_scope_guard (action="check_alignment"). If status is scope_change, explain the impact and leave the proposal pending. The human must approve, reject, or defer it through the interactive CLI; MCP cannot record the decision.',
             ].join('\n'),
           },
         },
