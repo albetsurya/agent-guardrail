@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-03
+
+### Fixed
+- Prepared a clean patch release across all eight npm packages after the immutable v0.1.4 Windows native package integrity conflict. Existing v0.1.4 packages remain unchanged.
+- npm release preflight now reports every package integrity conflict before publishing any package.
+
 ## [0.1.4]
 
 ### Added
