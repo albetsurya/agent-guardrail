@@ -28,7 +28,7 @@ if (!target) {
   );
 }
 
-const result = spawnSync('cargo', ['build', '--manifest-path', manifest, '--release'], {
+const result = spawnSync('cargo', ['build', '--manifest-path', manifest, '--release', '--locked'], {
   cwd: root,
   stdio: 'inherit',
 });

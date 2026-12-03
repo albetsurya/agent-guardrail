@@ -1,5 +1,6 @@
 node_modules/
 /rust/target/
+/packages/native-*/agent_guardrail_native.node
 **/dist/
 **/.tsbuildinfo
 packages/cli/hooks/

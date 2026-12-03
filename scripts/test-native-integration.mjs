@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
-import { createNativePolicyEngine } from '../packages/core/dist/native-policy-engine.js';
-import { loadNativeEngine } from '../packages/native/index.js';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const installed = process.argv[2] === '--installed';
+const version = process.argv[3];
+if (installed) assert.ok(version, 'Pass the expected installed version.');
+
+const { createNativePolicyEngine } = installed
+  ? await import('@agent-guardrail/core')
+  : await import('../packages/core/dist/native-policy-engine.js');
+const { loadNativeEngine } = installed
+  ? await import('@agent-guardrail/native')
+  : await import('../packages/native/index.js');
 
 const native = loadNativeEngine();
 const info = JSON.parse(native.nativeEngineInfo());
@@ -71,3 +83,34 @@ assert.equal(coreResponse.outcome, 'ALLOW');
 assert.equal(coreResponse.scope_version, 4);
 
 process.stdout.write('NAPI and Core native policy integration smoke test passed.\n');
+
+if (installed) {
+  const cliDir = new URL('./node_modules/@agent-guardrail/cli/', import.meta.url);
+  const mcpDir = new URL('./node_modules/@agent-guardrail/mcp-server/', import.meta.url);
+  const cli = JSON.parse(readFileSync(new URL('package.json', cliDir), 'utf8'));
+  const mcp = JSON.parse(readFileSync(new URL('package.json', mcpDir), 'utf8'));
+  const cliEntry = fileURLToPath(new URL(cli.bin['agent-guard'], cliDir));
+  const mcpEntry = fileURLToPath(new URL(mcp.bin['agent-guardrail-mcp'], mcpDir));
+
+  const cliVersion = execFileSync(process.execPath, [cliEntry, '--version'], { encoding: 'utf8', timeout: 10_000 });
+  assert.equal(cliVersion.trim(), version);
+
+  const initialize = {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'release-smoke', version } },
+  };
+  const mcpOutput = execFileSync(process.execPath, [mcpEntry], {
+    input: `${JSON.stringify(initialize)}\n`,
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  const response = mcpOutput
+    .trim()
+    .split(/\r?\n/)
+    .map(JSON.parse)
+    .find((message) => message.id === initialize.id);
+  assert.equal(response?.result?.serverInfo?.version, version, mcpOutput);
+  process.stdout.write(`Installed CLI and MCP server both reported v${version}.\n`);
+}

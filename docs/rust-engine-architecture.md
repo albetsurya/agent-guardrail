@@ -150,7 +150,7 @@ The TypeScript Core remains responsible for locking, revisions, backups, atomic 
 - Define the initial support matrix explicitly (Linux GNU x64, macOS x64/arm64, Windows x64); add other targets only when CI and release artifacts exist.
 - If the native binary is unavailable, return an actionable `NATIVE_ENGINE_UNAVAILABLE` error. Do not silently claim that Rust evaluation occurred or silently fall back to a different implementation.
 - Keep the public Core/CLI/MCP contracts independent of NAPI-specific details.
-- **Packaging limitation:** `pnpm native:build` stages the current host's loader and `.node` binary under `packages/core/dist/native`; the release pack check verifies both files are present in the Core tarball. This makes a tarball host-target-specific, not portable across operating systems/architectures. The private `@agent-guardrail/native` workspace package is not a public platform selector, and Core does not yet resolve platform-specific optional dependencies. Before a cross-platform public release, publish platform-specific optional native packages (or an equivalent supported install mechanism) and validate each target's install/load path.
+- `pnpm native:build` stages the current host's `.node` binary in the matching platform package. The release check verifies the platform tarball and the selector's optional dependencies. The `@agent-guardrail/core` tarball uses the selector for every supported platform.
 
 ## 9. Testing strategy
 
@@ -176,18 +176,15 @@ Performance:
 The CI pipeline includes:
 - Rust stable toolchain setup.
 - Cargo fmt, clippy, and test checks.
-- NAPI native library build and policy smoke tests on Ubuntu, Windows, and a separate macOS Intel/Apple Silicon matrix triggered by pull requests, pushes, manual dispatch, and schedule.
+- NAPI builds and policy smoke tests run on Ubuntu and Windows in CI and on macOS Intel and Apple Silicon in the macOS compatibility workflow.
 - Existing Node.js 22, pnpm, TypeScript checks, and package tests.
-- Native package smoke tests before release.
-- Platform artifacts and checksums in release bundles.
+- The release workflow runs packed consumer tests on all four platforms and assembles the resulting tarballs with SHA-256 checksums. It repeats the consumer tests using public npm after publication. See [Testing and Release](testing-and-release.md).
 
 The first Core integration is limited to scope proposal creation and approved scope-change application. Generic tool/action evaluation still fails closed because the v1 request does not carry structured action classification. `ALLOW` is policy clearance only, never proof of human identity, state persistence, or external execution. Do not publish native packages until all supported platform artifacts are built and tested.
 
 
-## 11. Release-candidate verification status
+## 11. Step 7 verification
 
-- Linux x64 GNU: native build, NAPI smoke, and release tarball checks passed on the latest full validation run.
-- Windows x64 MSVC: native build, NAPI smoke, and test suite passed; tar-based release pack verification is intentionally skipped on Windows.
-- macOS x64 and arm64: Rust formatting, Clippy, Rust tests, workspace checks, NAPI smoke tests, and release tarball verification passed in the macOS matrix.
-- All four declared native targets have successful matching CI runs. The Windows job skips tar-based release verification; its native build, smoke test, and test suite passed.
-- The package manifests are versioned 0.1.4 because the published MCP server already has a 0.1.3 release. Registry installation remains unverified until the ordered 0.1.4 publication and a clean consumer-install smoke test.
+- Ubuntu and Windows passed Rust, workspace, and NAPI checks on commit `a4e39bc`. Ubuntu also passed package verification. [CI run](https://github.com/albetsurya/agent-guardrail/actions/runs/47001604735)
+- macOS Intel and Apple Silicon passed Rust, workspace, NAPI, and package checks on the same commit. [macOS run](https://github.com/albetsurya/agent-guardrail/actions/runs/47001604702)
+- The release workflow adds Windows tarball verification and tests a clean install from the built tarballs on every target. Clean installs from the public registry can be verified after 0.1.4 is published.

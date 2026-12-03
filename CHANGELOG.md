@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.4]
+
 ### Added
 - Added an npm platform selector with optional native packages for Linux x64 GNU/glibc, macOS x64/arm64, and Windows x64 MSVC. Core now resolves the Rust evaluator through this selector; unsupported targets fail closed.
 - Added native build and package verification for the matching platform artifact in CI.
@@ -15,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Hardened Core-owned approval boundaries and MCP idempotency request binding. Idempotency retention is bounded; it is not a permanent one-time nonce ledger.
 
 ### Notes
-- The 0.1.4 workspace packages use a public native selector and platform-specific optional binaries. Publish the four platform packages first, then the selector, Core, CLI, and MCP server. Do not publish the selector until every referenced binary package exists.
+- Keep optional dependencies enabled when installing CLI or MCP. Scope governance requires a matching native package on Linux x64 GNU/glibc, macOS Intel, macOS Apple Silicon, or Windows x64 MSVC.
 
 ## [0.1.3] - 2026-12-01
 
