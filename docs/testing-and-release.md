@@ -45,12 +45,12 @@ Wait for the assembled release rehearsal and the CI checks on the final `main` c
 
 ## Rehearse and publish
 
-1. Run **Release Bundles** on the release-preparation PR or dispatch it manually. The workflow builds on Ubuntu 22.04 x64, macOS Intel, macOS Apple Silicon, and Windows x64. Each job verifies the npm tarballs and uses them in a clean install to exercise the native evaluator, CLI version, and MCP handshake. Download the assembled bundle and verify it with `sha256sum --check SHA256SUMS.txt`.
+1. Use the **Release Bundles** run on the release-preparation PR to rehearse packaging. The workflow builds on Ubuntu 22.04 x64, macOS Intel, macOS Apple Silicon, and Windows x64. Each job verifies the npm tarballs and uses them in a clean install to exercise the native evaluator, CLI version, and MCP handshake. Download the assembled bundle and verify it with `sha256sum --check SHA256SUMS.txt`.
 2. Verify that the repository's `NPM_TOKEN` can publish all eight packages in the `@agent-guardrail` scope, including the five new package names.
 3. After approval, push `v0.1.4` on the final `main` commit. A tag push enables publishing after the build and bundle checks. The job uploads the four native binaries first, followed by `@agent-guardrail/native`, `@agent-guardrail/core`, `@agent-guardrail/cli`, and `@agent-guardrail/mcp-server`. Each upload must become visible on npm before the next begins.
 4. The workflow installs CLI and MCP at the tagged version from public npm on each supported platform, with optional dependencies enabled. It creates the GitHub Release with npm tarballs, adapter bundles, and checksums after all four registry checks pass.
 
-If publication is interrupted, rerun the failed jobs in the same tag workflow so they use the original verified bundle. The publisher skips an existing npm version only when its integrity hash matches the bundled tarball. A different hash blocks the run. Preserve the original tag and bundle for investigation if the hashes differ.
+If publication is interrupted, rerun the failed jobs in the same tag workflow so they use the original verified bundle. The publisher skips an existing npm version only when its integrity hash matches the bundled tarball. A different hash blocks the run. Preserve the original tag and bundle for investigation if the hashes differ. Manual **Release Bundles** dispatch is a publishing operation. Run it from the current `main` commit with an existing release tag that matches the workspace version. Build and pack jobs use the exact tagged commit, and the publisher verifies existing npm versions against those tarballs.
 
 ## Storage compatibility note
 

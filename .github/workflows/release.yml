@@ -33,6 +33,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
+      source_sha: ${{ steps.version.outputs.source_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,45 +44,9 @@ jobs:
           node-version: 22
       - name: Check version and tag
         id: version
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Expected a stable workspace version, got $version."
-            exit 1
-          fi
-          tag=""
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            tag="$GITHUB_REF_NAME"
-            if ! git merge-base --is-ancestor HEAD origin/main; then
-              echo "::error::The tagged commit must be on main."
-              exit 1
-            fi
-          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
-              echo "::error::Resume dispatch must run from the main branch."
-              exit 1
-            fi
-            if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
-              echo "::error::Resume dispatch must use the current main commit."
-              exit 1
-            fi
-            tag="${{ inputs.release_tag }}"
-            if [[ "$tag" != "v$version" ]]; then
-              echo "::error::Requested tag $tag must match workspace version v$version."
-              exit 1
-            fi
-            git fetch origin "refs/tags/$tag:refs/tags/$tag"
-            if ! git merge-base --is-ancestor "refs/tags/$tag" origin/main; then
-              echo "::error::The requested release tag must point to a commit on main."
-              exit 1
-            fi
-          fi
-          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$tag" != "v$version" ]]; then
-            echo "::error::Tag must match workspace version v$version."
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        env:
+          REQUESTED_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: node scripts/prepare-release.mjs
 
   package:
     name: Build and pack (${{ matrix.runner }})
@@ -105,6 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -170,6 +136,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -211,6 +178,7 @@ jobs:
     needs: bundle
     runs-on: ubuntu-latest
     steps:
+      # Resume uses the publisher from the workflow revision with the verified tag build.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -240,6 +208,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -267,6 +236,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -275,13 +245,13 @@ jobs:
       - name: Attach bundles and checksums to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           (cd dist/release && sha256sum --check SHA256SUMS.txt)
-          tag="${{ needs.prepare.outputs.tag }}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/release/* --clobber
-            gh release edit "$tag" --title "AgentGuardrail $tag" --notes-file dist/release/RELEASE-NOTES.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/release/* --clobber
+            gh release edit "$RELEASE_TAG" --title "AgentGuardrail $RELEASE_TAG" --notes-file dist/release/RELEASE-NOTES.md
           else
-            gh release create "$tag" dist/release/* \
-              --verify-tag --title "AgentGuardrail $tag" --notes-file dist/release/RELEASE-NOTES.md
+            gh release create "$RELEASE_TAG" dist/release/* \
+              --verify-tag --title "AgentGuardrail $RELEASE_TAG" --notes-file dist/release/RELEASE-NOTES.md
           fi
