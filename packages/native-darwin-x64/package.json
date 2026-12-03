@@ -1,6 +1,6 @@
 {
   "name": "@agent-guardrail/native-darwin-x64",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "license": "MIT",
   "description": "macOS x64 native addon for AgentGuardrail.",
   "os": [
