@@ -76,6 +76,8 @@ export async function publishPackages(packages, version) {
       // npm may return a conflict while an earlier accepted publish is still propagating.
       // Verify the registry integrity before deciding whether the publish actually failed.
       publishError = error;
+      const details = `${error?.message ?? ''}\n${error?.stderr?.toString?.() ?? ''}`;
+      if (!/E409|409 Conflict|previously staged/i.test(details)) throw error;
     }
 
     console.log(`Waiting for ${pkg.name}@${version} to become visible on npm (up to ${Math.round(visibilityTimeoutMs / 60_000)} minutes).`);
