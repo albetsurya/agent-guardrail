@@ -170,7 +170,8 @@ packages/
 ├── core/
 ├── cli/
 ├── mcp-server/
-└── native/             # NAPI-RS JS loader and TS declarations
+├── native/             # Public platform selector and TS declarations
+└── native-*/           # One npm package per supported native target
 
 rust/
 ├── Cargo.toml
@@ -185,5 +186,4 @@ The Rust crates are pure and have no filesystem, network, clock, or environment-
 
 Detailed boundaries, contract shape, testing, and packaging are documented in [Rust Engine Technical Architecture](rust-engine-architecture.md).
 
-**Release boundary:** the `@agent-guardrail/native` workspace package is private and the public Core package does not yet declare a published platform-native dependency. The monorepo CI proves in-repository integration, not that a consumer's npm installation receives the matching native binary. Public Rust-enabled package distribution remains blocked on platform-specific optional packages or an equivalent supported install mechanism.
-
+**Release boundary.** Core uses the public `@agent-guardrail/native` selector. Its optional dependencies deliver the platform binaries at the same version as the selector. The release workflow tests the packed artifacts on all four targets before publication and uses a clean npm install on each target before creating a GitHub Release. See [Testing and Release](testing-and-release.md).

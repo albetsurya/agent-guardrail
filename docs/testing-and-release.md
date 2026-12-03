@@ -8,6 +8,8 @@ pnpm lint
 pnpm skills:check
 pnpm typecheck
 pnpm build
+pnpm native:build
+pnpm native:smoke
 pnpm test
 pnpm verify:release
 ```
@@ -26,15 +28,29 @@ pnpm verify:release
 - Canonical skill & hook script sync, selective core vs optional Anti-Slop skill installation, cross-host overlap warnings, dry-run/backup skill installation, advisory and strict lifecycle hook enforcement (`hooks/guardrail-hook.mjs`), adapter JSON validity, security grep checks, and `pnpm pack` tarball checks (`scripts/release.test.ts`, `scripts/verify-release-readiness.mjs`).
 - Deterministic Anti-Slop static audit (`AuditService`) and read-only `InventoryService` (`packages/core/tests/phase1.test.ts`, `packages/cli/tests/cli.test.ts`, `packages/mcp-server/tests/stdio.test.ts`).
 
-## Release checklist
-- [x] Publishable npm package metadata (`@agent-guardrail/core`, `@agent-guardrail/cli`, `@agent-guardrail/mcp-server`) configured with `publishConfig.access = public`.
-- [x] `pnpm-lock.yaml` generated and verified with `--frozen-lockfile`.
-- [x] MIT `LICENSE`, `SECURITY.md`, and `CHANGELOG.md` added.
-- [x] MCP stdio server end-to-end tests and `pnpm verify:release` tarball smoke tests passed.
-- [x] No secrets, local state, or `.env` files included in repository or packed tarballs.
-- [x] Linux, macOS, and Windows CI green on GitHub Actions.
-- [ ] Publish v0.1.0 packages to npm (`NPM_TOKEN` or manual `npm login`) & tag release.
-- [ ] Live interactive verification inside each target host session.
+## Finalize the v0.1.4 stack
+
+After merge approval, integrate the branches in the order below. Preserve commit ancestry with GitHub's merge-commit method. After each merge, retarget the next PR to `main`, then check its diff and CI against the new base. Keep the predecessor branches available until their child PRs have been retargeted.
+
+| Order | PR | Change |
+| --- | --- | --- |
+| 1 | [#6](https://github.com/albetsurya/agent-guardrail/pull/6) | Pure Rust domain and policy evaluator |
+| 2 | [#11](https://github.com/albetsurya/agent-guardrail/pull/11) | Core-owned terminal approval boundary |
+| 3 | [#12](https://github.com/albetsurya/agent-guardrail/pull/12) | Request-bound idempotency and adversarial regression tests |
+| 4 | [#14](https://github.com/albetsurya/agent-guardrail/pull/14) | Rust policy evaluator wired into Core |
+| 5 | [#15](https://github.com/albetsurya/agent-guardrail/pull/15) | Native platform selector and npm package split |
+| 6 | Release preparation | Four-platform bundle, ordered publication, and consumer smoke tests |
+
+Wait for the assembled release rehearsal and the CI checks on the final `main` commit. The intermediate PRs may contain the same `0.1.4` package version and predate the final release workflow. Create and push the release tag only on the final release-ready commit after publication approval.
+
+## Rehearse and publish
+
+1. Run **Release Bundles** on the release-preparation PR or dispatch it manually. The workflow builds on Ubuntu 22.04 x64, macOS Intel, macOS Apple Silicon, and Windows x64. Each job verifies the npm tarballs and uses them in a clean install to exercise the native evaluator, CLI version, and MCP handshake. Download the assembled bundle and verify it with `sha256sum --check SHA256SUMS.txt`.
+2. Verify that the repository's `NPM_TOKEN` can publish all eight packages in the `@agent-guardrail` scope, including the five new package names.
+3. After approval, push `v0.1.4` on the final `main` commit. A tag push enables publishing after the build and bundle checks. The job uploads the four native binaries first, followed by `@agent-guardrail/native`, `@agent-guardrail/core`, `@agent-guardrail/cli`, and `@agent-guardrail/mcp-server`. Each upload must become visible on npm before the next begins.
+4. The workflow installs CLI and MCP at the tagged version from public npm on each supported platform, with optional dependencies enabled. It creates the GitHub Release with npm tarballs, adapter bundles, and checksums after all four registry checks pass.
+
+If publication is interrupted, rerun the failed jobs in the same tag workflow so they use the original verified bundle. The publisher skips an existing npm version only when its integrity hash matches the bundled tarball. A different hash blocks the run. Preserve the original tag and bundle for investigation if the hashes differ.
 
 ## Storage compatibility note
 
@@ -42,24 +58,12 @@ pnpm verify:release
 
 This policy favors avoiding deletion of a live writer's lock over automatic recovery from an orphaned lock. It does not make path-based filesystem operations race-free against a hostile process running under the same OS account.
 
-## Rust Engine extension gates (planned)
-
-The following checks become required when the Rust workspace and NAPI package are implemented:
+## Rust workspace checks
 
 ```bash
-cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-pnpm --filter @agent-guardrail/native test
-pnpm test
-pnpm build
+cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+cargo clippy --manifest-path rust/Cargo.toml --locked --workspace --all-targets -- -D warnings
+cargo test --manifest-path rust/Cargo.toml --locked --workspace
 ```
 
-- Share versioned golden JSON fixtures between Rust evaluator tests and TypeScript integration tests.
-- Build and smoke-test each declared NAPI target in CI before publishing.
-- Verify that missing native binaries produce an explicit actionable error.
-- Keep existing Linux/macOS/Windows TypeScript CI and MCP stdio tests green.
-- Benchmark pure Rust evaluation separately from NAPI overhead; publish methodology and results before making performance claims.
-
-These are planned gates, not checks that have already run.
-
+The Rust policy tests and the Node integration checks cover the versioned policy contract. Keep the native addon, package verification, and consumer smoke tests green on each declared target. Benchmark pure Rust evaluation and NAPI overhead separately before making performance claims.

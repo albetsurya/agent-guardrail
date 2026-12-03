@@ -87,11 +87,18 @@ try {
       );
     }
 
-    const packOut = execFileSync('pnpm', ['pack', '--pack-destination', destDir], {
-      cwd: pkgDir,
-      encoding: 'utf8',
-      shell: process.platform === 'win32',
-    });
+    const pnpmArgs = ['pack', '--pack-destination', destDir];
+    const pnpmEntry = process.env.npm_execpath;
+    const hasPnpmEntry = pnpmEntry && /\.[cm]?js$/.test(pnpmEntry);
+    const packOut = execFileSync(
+      hasPnpmEntry ? process.execPath : 'pnpm',
+      hasPnpmEntry ? [pnpmEntry, ...pnpmArgs] : pnpmArgs,
+      {
+        cwd: pkgDir,
+        encoding: 'utf8',
+        shell: !hasPnpmEntry && process.platform === 'win32',
+      },
+    );
     const tgzName = packOut
       .trim()
       .split(/\r?\n/)
@@ -111,6 +118,10 @@ try {
         cwd: dirname(tgzPath),
         encoding: 'utf8',
       }),
+    );
+    assert(
+      packedManifest.name === name && packedManifest.version === rootPkg.version,
+      `${name} tarball identity mismatch`,
     );
     const packedDependencies = {
       ...packedManifest.dependencies,
