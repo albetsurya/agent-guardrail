@@ -44,16 +44,25 @@ jobs:
             exit 1
           fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            if [[ "$GITHUB_REF" != "refs/tags/v$version" ]]; then
-              echo "::error::Tag must match workspace version v$version."
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="${{ inputs.release_tag }}"
+            if [[ "$tag" != "v$version" ]]; then
+              echo "::error::Requested tag $tag must match workspace version v$version."
               exit 1
             fi
-            if ! git merge-base --is-ancestor HEAD origin/main; then
-              echo "::error::The tagged commit must be on main."
+            git fetch origin "refs/tags/$tag:refs/tags/$tag"
+            if ! git merge-base --is-ancestor "refs/tags/$tag" origin/main; then
+              echo "::error::The requested release tag must point to a commit on main."
               exit 1
             fi
           fi
+          if [[ "$tag" != "v$version" ]]; then
+            echo "::error::Tag must match workspace version v$version."
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   package:
     name: Build and pack (${{ matrix.runner }})
@@ -179,7 +188,7 @@ jobs:
 
   publish:
     name: Publish verified tarballs to npm
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     needs: bundle
     runs-on: ubuntu-latest
     steps:
@@ -249,5 +258,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd dist/release && sha256sum --check SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" dist/release/* \
-            --verify-tag --title "AgentGuardrail $GITHUB_REF_NAME" --notes-file dist/release/RELEASE-NOTES.md
+          gh release create "${{ needs.prepare.outputs.tag }}" dist/release/* \
+            --verify-tag --title "AgentGuardrail ${{ needs.prepare.outputs.tag }}" --notes-file dist/release/RELEASE-NOTES.md
