@@ -43,9 +43,10 @@ jobs:
             echo "::error::Expected a stable workspace version, got $version."
             exit 1
           fi
+          tag=""
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             tag="$GITHUB_REF_NAME"
-          else
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             tag="${{ inputs.release_tag }}"
             if [[ "$tag" != "v$version" ]]; then
               echo "::error::Requested tag $tag must match workspace version v$version."
@@ -57,7 +58,7 @@ jobs:
               exit 1
             fi
           fi
-          if [[ "$tag" != "v$version" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$tag" != "v$version" ]]; then
             echo "::error::Tag must match workspace version v$version."
             exit 1
           fi
